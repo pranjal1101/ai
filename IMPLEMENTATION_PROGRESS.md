@@ -3,7 +3,7 @@
 **Repository:** pranjal1101/ai  
 **Progress document:** Single source for module-wise task status  
 **Reference:** `IMPLEMENTATION_PLAN.md`  
-**Last updated:** 9 December 2026
+**Last updated:** 10 December 2026
 
 ## Status meaning
 
@@ -12,7 +12,7 @@
 - **Pending:** The task has not been completed yet.
 - **In Progress:** Work has started but is not complete.
 
-**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` are left unchanged. M1 project initialization is implemented and merged. M2 database and backend foundation has not started. M1 runtime verification evidence is recorded below.
+**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1 and M2 are implemented, reviewed and merged. M3 authentication and authorization is the next milestone.
 
 ---
 
@@ -108,7 +108,7 @@ The requirements and design decisions needed to start implementation are documen
 - Environment examples were added; secrets, `node_modules` and build output were not tracked.
 - These runtime checks were reported by the implementation environment and were not independently rerun during this progress update.
 
-**M1 result:** Project initialization and environment setup are implemented, reviewed and merged through PR #5. M2 is the next milestone. This does not mean database connection, schemas, authentication or CRM functionality are implemented.
+**M1 result:** Project initialization and environment setup are implemented, reviewed and merged through PR #5. M2 database and backend foundation is now complete; M3 is next.
 
 ---
 
@@ -116,47 +116,60 @@ The requirements and design decisions needed to start implementation are documen
 
 **Status:** Pending
 
-**Objective:** Establish the database connection and reusable backend infrastructure.
+**Objective:** Establish the database connection and ## M2 — Database and Backend Foundation
+
+**Status:** Done
+
+**Objective:** Establish the MongoDB connection and reusable backend infrastructure.
 
 ### Database configuration
 
-1. Configure MongoDB connection. — Pending
-2. Implement database connection handling. — Pending
-3. Configure connection failure handling. — Pending
-4. Create initial Mongoose schemas. — Pending
+1. Configure MongoDB connection. — Done
+2. Implement database connection handling. — Done
+3. Configure connection failure handling. — Done
+4. Create initial Mongoose schemas. — Done
 
 ### Backend infrastructure
 
-1. Configure Express middleware. — Pending
-2. Configure JSON request parsing. — Pending
-3. Configure CORS. — Pending
-4. Create centralized error handling. — Pending
-5. Create reusable asynchronous error handling. — Pending
-6. Create a consistent API response structure. — Pending
-7. Implement request validation. — Pending
-8. Configure API route registration. — Pending
+1. Configure Express middleware. — Done
+2. Configure JSON request parsing. — Done
+3. Configure CORS. — Done
+4. Create centralized error handling. — Done
+5. Create reusable asynchronous error handling. — Done
+6. Create a consistent API response structure. — Done
+7. Implement request validation. — Done
+8. Configure API route registration. — Done
 
 ### Initial database models
 
-1. User model. — Pending
-2. Company model. — Pending
-3. Contact model. — Pending
-4. Lead model. — Pending
-5. Activity model. — Pending
-6. Campaign model. — Pending
-7. CampaignAccount model. — Pending
-8. Task model. — Pending
-9. Notification model. — Pending
+1. User model. — Done
+2. Company model. — Done
+3. Contact model. — Done
+4. Lead model. — Done
+5. Activity model. — Done
+6. Campaign model. — Done
+7. CampaignAccount model. — Done
+8. Task model. — Done
+9. Notification model. — Done
 
-**Completion evidence required:** MongoDB connection works, schemas validate required fields, database failures are handled and invalid API requests return consistent errors.
+### M2 completion evidence
+
+- MongoDB connection is established before the HTTP server starts.
+- Missing or unreachable MongoDB configuration causes a clear startup failure.
+- Graceful shutdown closes the Socket.IO/HTTP server and MongoDB connection.
+- Express middleware, JSON parsing, CORS, centralized errors, reusable async handling, API response utilities, request validation and route registration are implemented.
+- All nine initial Mongoose models and their documented relationships/indexes are implemented.
+- Test database cleanup is isolated by suite, restricted to verified test databases and verified model connections; no whole-database drop is used.
+- The complete backend test suite was run after the final test-safety correction: `npm test` — 29 passed, 0 failed, exit code 0 (16 test suites; approximately 9.2 seconds). Results were reported by the implementation environment.
+- M2 was reviewed and merged through [PR #7](https://github.com/pranjal1101/ai/pull/7). Merge commit: `43e171088eda7ab795ec38ea690f9beb56fac734`.
+
+**M2 scope boundary:** Authentication, password hashing, JWT, RBAC and record-level authorization remain M3 work. CRM CRUD and business workflows remain in their planned later modules.
+
+**M2 result:** Database connectivity, backend foundation, all nine initial models and regression verification are implemented, reviewed and merged. M3 is the next milestone.
 
 ---
 
-## M3 — Authentication and Authorization
-
-**Status:** Pending
-
-**Objective:** Implement secure user authentication and role-based access control.
+and role-based access control.
 
 ### Backend tasks
 
@@ -634,11 +647,12 @@ The requirements and design decisions needed to start implementation are documen
 
 - M0: Complete at the requirements and planning level.
 - M1: Complete (project initialization and environment setup).
-- M2–M11: Pending.
+- M2: Complete (database connection, backend infrastructure, nine initial models and regression verification).
+- M3–M11: Pending.
 - M12: Pending and optional.
-- Application source code: M1 foundation implemented; M2 onward pending.
-- Automated tests: Not started.
-- `ARCHITECTURE.md`: Not changed as part of this progress update.
-- `IMPLEMENTATION_PLAN.md`: Not changed as part of this progress update.
+- Application source code: M1 and M2 foundations implemented; M3 onward pending.
+- Automated tests: M2 backend test suite implemented and passing (29/29 reported).
+- `ARCHITECTURE.md`: Not changed.
+- `IMPLEMENTATION_PLAN.md`: Not changed.
 
-**Next module:** M2 — Database and Backend Foundation.
+**Next module:** M3 — Authentication and Authorization.
