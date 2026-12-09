@@ -1,0 +1,47 @@
+import mongoose from 'mongoose';
+
+const leadSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: [true, 'Lead title is required'],
+      trim: true,
+    },
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Company',
+      required: [true, 'Company reference is required'],
+    },
+    contactId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Contact',
+    },
+    assignedTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    status: {
+      type: String,
+      trim: true,
+    },
+    estimatedValue: {
+      type: Number,
+      min: [0, 'Estimated value cannot be negative'],
+    },
+    notes: {
+      type: String,
+      trim: true,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+leadSchema.index({ companyId: 1 });
+leadSchema.index({ assignedTo: 1 });
+leadSchema.index({ status: 1 });
+
+const Lead = mongoose.model('Lead', leadSchema);
+
+export default Lead;
