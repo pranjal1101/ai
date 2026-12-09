@@ -63,10 +63,13 @@ ai/
 │   ├── middleware/
 │   │   └── errorMiddleware.js
 │   ├── models/
+│   │   └── .gitkeep
 │   ├── routes/
 │   │   └── healthRoutes.js
 │   ├── services/
+│   │   └── .gitkeep
 │   ├── utils/
+│   │   └── .gitkeep
 │   ├── .env.example
 │   ├── app.js
 │   ├── package.json
@@ -77,25 +80,43 @@ ai/
 │   │   └── favicon.svg
 │   ├── src/
 │   │   ├── assets/
+│   │   │   └── .gitkeep
 │   │   ├── components/
 │   │   │   ├── charts/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── common/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── forms/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── layout/
+│   │   │   │   └── .gitkeep
 │   │   │   └── tables/
+│   │   │       └── .gitkeep
 │   │   ├── context/
+│   │   │   └── .gitkeep
 │   │   ├── hooks/
+│   │   │   └── .gitkeep
 │   │   ├── pages/
 │   │   │   ├── auth/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── campaigns/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── companies/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── contacts/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── dashboard/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── leads/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── notifications/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── profile/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── tasks/
+│   │   │   │   └── .gitkeep
 │   │   │   ├── users/
+│   │   │   │   └── .gitkeep
 │   │   │   └── HomePage.jsx
 │   │   ├── routes/
 │   │   │   └── AppRoutes.jsx
@@ -105,11 +126,13 @@ ai/
 │   │   ├── styles/
 │   │   │   └── tokens.css
 │   │   ├── utils/
+│   │   │   └── .gitkeep
 │   │   ├── App.jsx
 │   │   ├── index.css
 │   │   └── main.jsx
 │   ├── .env.example
 │   ├── .gitignore
+│   ├── .oxlintrc.json
 │   ├── index.html
 │   ├── package.json
 │   ├── package-lock.json
@@ -223,14 +246,19 @@ Returns HTTP `200` with JSON:
 
 ---
 
-## 10. Current M1 Implementation Status
+## 10. Current M1 Implementation Scope & Future Milestone Boundaries
 
 Only **Milestone M1 (Project Initialization and Environment Setup)** is implemented on this branch:
 - Backend Express server, environment loading, CORS, Socket.IO server setup, `/api/health` endpoint, and basic 404/error handling.
 - Frontend React + Vite application, React Router, Axios API client, CSS design tokens, and the initial MarketPulse connectivity status screen.
-- Root `.gitignore`, `README.md`, and Git conventions.
+- Root `.gitignore`, `README.md`, `.env.example` templates, and Git conventions.
+- Intentionally empty future-milestone folders contain `.gitkeep` files only; no placeholder business code is included.
 
-**Pending in future milestones (M2–M12):** MongoDB connection and Mongoose schemas (M2), authentication and RBAC (M3), CRM CRUD (M4), website activity tracking (M5), intent scoring (M6), campaigns (M7), analytics (M8), tasks and real-time notifications (M9), QA (M10), deployment (M11), and optional AI extensions (M12).
+**Out of scope for M1 (scheduled for future milestones M2–M12):**
+- **M2:** MongoDB connection and Mongoose schemas/models (`User`, `Company`, `Contact`, `Lead`, `Activity`, `Campaign`, `CampaignAccount`, `Task`, `Notification`)
+- **M3:** User registration, login, bcrypt password hashing, JWT authentication, RBAC, and protected routes
+- **M4–M9:** CRM CRUD, website activity tracking, buying intent scoring, campaign management, analytics dashboard, tasks, and real-time Socket.IO notifications
+- **M10–M12:** QA test suite, deployment, and optional AI extensions
 
 ---
 

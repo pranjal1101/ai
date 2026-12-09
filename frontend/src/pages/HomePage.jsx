@@ -4,6 +4,9 @@ import { API_BASE_URL } from '../services/api';
 import { fetchBackendHealth } from '../services/healthService';
 
 function formatErrorMessage(error) {
+  if (error.isInvalidHealthPayload) {
+    return error.message;
+  }
   if (error.code === 'ECONNABORTED') {
     return 'Request timed out while waiting for the backend server.';
   }
