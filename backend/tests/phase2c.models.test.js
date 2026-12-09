@@ -15,10 +15,19 @@ function hasIndexKey(indexes, field) {
   );
 }
 
+async function clearTestCollections() {
+  await Promise.all([
+    User.deleteMany({}),
+    Company.deleteMany({}),
+    Contact.deleteMany({}),
+    Lead.deleteMany({}),
+  ]);
+}
+
 describe('Phase 2C initial Mongoose models', () => {
   before(async () => {
     await mongoose.connect(TEST_MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
-    await mongoose.connection.dropDatabase();
+    await clearTestCollections();
     await Promise.all([
       User.init(),
       Company.init(),
@@ -28,18 +37,18 @@ describe('Phase 2C initial Mongoose models', () => {
   });
 
   beforeEach(async () => {
-    await Promise.all([
-      User.deleteMany({}),
-      Company.deleteMany({}),
-      Contact.deleteMany({}),
-      Lead.deleteMany({}),
-    ]);
+    await clearTestCollections();
   });
 
   after(async () => {
-    if (mongoose.connection.readyState === 1) {
-      await mongoose.connection.dropDatabase();
-      await mongoose.disconnect();
+    try {
+      if (mongoose.connection.readyState === 1) {
+        await clearTestCollections();
+      }
+    } finally {
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.disconnect();
+      }
     }
   });
 
