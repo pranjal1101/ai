@@ -148,7 +148,7 @@ ai/
 
 ## 5. Prerequisites
 
-- **Node.js** (v20+ recommended; verified with v26.13.1)
+- **Node.js** (v20.19.0+ or v22.12.0+; verified with v26.13.1)
 - **npm** (v10+ recommended; verified with v11.20.0)
 - **Git**
 
