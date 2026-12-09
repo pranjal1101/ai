@@ -12,7 +12,7 @@
 - **Pending:** The task has not been completed yet.
 - **In Progress:** Work has started but is not complete.
 
-**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` are left unchanged. The current repository has no implemented MarketPulse frontend or backend source code. Therefore, no coding or testing task is marked Done.
+**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` are left unchanged. M1 project initialization is implemented and merged. M2 database and backend foundation has not started. M1 runtime verification evidence is recorded below.
 
 ---
 
@@ -62,42 +62,53 @@ The requirements and design decisions needed to start implementation are documen
 
 ## M1 — Project Initialization and Environment Setup
 
-**Status:** Pending
+**Status:** Done
 
 **Objective:** Establish a clean and maintainable development environment.
 
 ### Backend tasks
 
-1. Initialize Node.js project. — Pending
-2. Install Express.js. — Pending
-3. Install Mongoose. — Pending
-4. Install dotenv. — Pending
-5. Install cors. — Pending
-6. Install bcrypt and JWT dependencies. — Pending
-7. Install Socket.IO. — Pending
-8. Configure development scripts. — Pending
-9. Create the backend folder structure. — Pending
-10. Create `.env.example`. — Pending
+1. Initialize Node.js project. — Done
+2. Install Express.js. — Done
+3. Install Mongoose. — Done
+4. Install dotenv. — Done
+5. Install cors. — Done
+6. Install bcrypt and JWT dependencies. — Done (installed; authentication implementation remains M3)
+7. Install Socket.IO. — Done (installed and server setup initialized; authenticated notification behavior remains M9)
+8. Configure development scripts. — Done
+9. Create the backend folder structure. — Done
+10. Create `.env.example`. — Done
 
 ### Frontend tasks
 
-1. Initialize React using Vite. — Pending
-2. Install React Router. — Pending
-3. Install Axios. — Pending
-4. Install the selected UI and styling dependencies. — Pending
-5. Install the charting library. — Pending
-6. Create the frontend folder structure. — Pending
-7. Configure application routing. — Pending
+1. Initialize React using Vite. — Done
+2. Install React Router. — Done
+3. Install Axios. — Done
+4. Install the selected UI and styling dependencies. — Done (initial CSS foundation and design tokens configured)
+5. Install the charting library. — Done
+6. Create the frontend folder structure. — Done
+7. Configure application routing. — Done (initial routing setup)
 
 ### Repository tasks
 
 1. Initialize Git. — Done (repository level; this GitHub repository is already initialized and contains commits).
-2. Create a `.gitignore`. — Pending
-3. Add README documentation. — Pending
-4. Define the branch and commit conventions. — Pending
+2. Create a `.gitignore`. — Done
+3. Add README documentation. — Done (M1 setup and run instructions)
+4. Define the branch and commit conventions. — Done
 5. Create the initial project commit. — Done (repository already has an initial commit; the MarketPulse application source is still not implemented).
 
-**Completion evidence required:** React and Express start successfully, backend health check responds, environment variables load and no secrets are committed.
+### M1 completion evidence
+
+- Backend startup and development scripts were reported successful.
+- `GET /api/health` returned HTTP 200.
+- Frontend Vite startup and production build were reported successful.
+- Lint completed with zero warnings and errors.
+- Browser connectivity, backend-disconnected, retry and invalid health-payload states were checked.
+- No uncaught browser JavaScript exceptions were reported.
+- Environment examples were added; secrets, `node_modules` and build output were not tracked.
+- These runtime checks were reported by the implementation environment and were not independently rerun during this progress update.
+
+**M1 result:** Project initialization and environment setup are implemented, reviewed and merged through PR #5. M2 is the next milestone. This does not mean database connection, schemas, authentication or CRM functionality are implemented.
 
 ---
 
@@ -622,11 +633,12 @@ The requirements and design decisions needed to start implementation are documen
 ## Current overall progress
 
 - M0: Complete at the requirements and planning level.
-- M1–M11: Pending.
+- M1: Complete (project initialization and environment setup).
+- M2–M11: Pending.
 - M12: Pending and optional.
-- Application source code: Not started.
+- Application source code: M1 foundation implemented; M2 onward pending.
 - Automated tests: Not started.
 - `ARCHITECTURE.md`: Not changed as part of this progress update.
 - `IMPLEMENTATION_PLAN.md`: Not changed as part of this progress update.
 
-**Next module:** M1 — Project Initialization and Environment Setup.
+**Next module:** M2 — Database and Backend Foundation.
