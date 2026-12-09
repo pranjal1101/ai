@@ -948,11 +948,13 @@ These boundaries keep the first implementation focused on the core CRM and accou
 
 ## Architecture Review Notes
 
-The following decisions should be confirmed during detailed implementation planning:
+The following items were open during architecture review and have been resolved as M0 planning decisions. Their implementation remains pending in the relevant milestones:
 
-1. **Intent score normalization:** Define the aggregation window, decay behavior (if any), and normalization formula before implementation. The initial activity weights and classification thresholds are proposed starting rules.
-2. **Company identification:** Use the project's supported demonstration identity mechanism; do not assume anonymous visitors can be reliably mapped to real companies.
-3. **Record ownership:** Define the exact data visibility rules for Sales Managers and Sales Representatives, then enforce them in backend services.
-4. **Campaign metrics:** Define each metric and its source records so campaign reporting remains consistent.
-5. **Notification delivery:** Persist notifications independently of Socket.IO delivery so offline users can retrieve them later.
+1. **Intent score normalization:** Rolling 30-day window, capped weighted sum from 0 to 100, no decay in v1, and explicit repeat-visit safeguards. See M0_REQUIREMENTS.md.
+2. **Company identification:** Explicit demo-company selector with a server-issued opaque tracking token; no IP/fingerprint-based identification. See M0_REQUIREMENTS.md.
+3. **Record ownership:** Admin, team-scoped Sales Manager, assigned-record Sales Representative, and campaign-scoped Marketing Manager rules. See ROLE_PERMISSION_MATRIX.md.
+4. **Campaign metrics:** Target/associated companies, attributed leads, converted leads, conversion rate and open pipeline have defined sources and formulas. See M0_REQUIREMENTS.md.
+5. **Notification delivery:** Persist notifications in MongoDB before Socket.IO emission; reconnecting clients retrieve persisted records. See M0_REQUIREMENTS.md.
+
+These are planning decisions, not implemented features. Implementation and verification are tracked in IMPLEMENTATION_TRACKER.md.
 
