@@ -78,15 +78,20 @@ describe('Test database safety and suite isolation', () => {
   });
 
   it('refuses destructive cleanup when connected to marketpulse or inactive connection', async () => {
+    const unsafeConn = { readyState: 1, name: 'marketpulse' };
+    const safeConn = { readyState: 1, name: 'marketpulse_test_unit' };
+
     let deleteCalled = false;
     const mockModel = {
+      modelName: 'MockModel',
+      db: safeConn,
       deleteMany: async () => {
         deleteCalled = true;
       },
     };
 
     await assert.rejects(
-      safeClearCollections([mockModel], { readyState: 1, name: 'marketpulse' }),
+      safeClearCollections([mockModel], unsafeConn),
       /Refusing destructive test operation/
     );
     assert.equal(deleteCalled, false);
@@ -96,11 +101,42 @@ describe('Test database safety and suite isolation', () => {
       /active Mongoose connection/
     );
 
-    await safeClearCollections([mockModel], {
-      readyState: 1,
-      name: 'marketpulse_test_unit',
-    });
+    await safeClearCollections([mockModel], safeConn);
     assert.equal(deleteCalled, true);
+  });
+
+  it('rejects models attached to a different connection before calling deleteMany', async () => {
+    const verifiedConn = { readyState: 1, name: 'marketpulse_test_verified' };
+    const otherConn = { readyState: 1, name: 'marketpulse' };
+
+    let validDeleteCount = 0;
+    let foreignDeleteCount = 0;
+
+    const validModel = {
+      modelName: 'ValidModel',
+      db: verifiedConn,
+      deleteMany: async () => {
+        validDeleteCount += 1;
+      },
+    };
+    const foreignModel = {
+      modelName: 'ForeignModel',
+      db: otherConn,
+      deleteMany: async () => {
+        foreignDeleteCount += 1;
+      },
+    };
+
+    await assert.rejects(
+      safeClearCollections([validModel, foreignModel], verifiedConn),
+      /does not belong to the verified test connection/
+    );
+    assert.equal(validDeleteCount, 0);
+    assert.equal(foreignDeleteCount, 0);
+
+    await safeClearCollections([validModel], verifiedConn);
+    assert.equal(validDeleteCount, 1);
+    assert.equal(foreignDeleteCount, 0);
   });
 
   it('keeps suite databases isolated under concurrent cleanup with shared TEST_MONGODB_URI', async () => {

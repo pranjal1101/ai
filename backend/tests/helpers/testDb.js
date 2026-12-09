@@ -90,5 +90,13 @@ export async function safeClearCollections(models, connection = mongoose.connect
     throw new Error('safeClearCollections requires a non-empty array of Mongoose models');
   }
 
+  for (const Model of models) {
+    if (!Model || Model.db !== connection) {
+      throw new Error(
+        `Refusing destructive test cleanup: model "${Model?.modelName || 'unknown'}" does not belong to the verified test connection "${connection.name}"`
+      );
+    }
+  }
+
   await Promise.all(models.map((Model) => Model.deleteMany({})));
 }
