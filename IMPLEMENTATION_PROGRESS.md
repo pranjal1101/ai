@@ -1,0 +1,632 @@
+# MarketPulse — Implementation Progress
+
+**Repository:** pranjal1101/ai  
+**Progress document:** Single source for module-wise task status  
+**Reference:** `IMPLEMENTATION_PLAN.md`  
+**Last updated:** 9 December 2026
+
+## Status meaning
+
+- **Done (planning):** The requirement, rule, or design decision has been completed and documented. It does not mean application code exists.
+- **Done:** The task has been implemented and verified.
+- **Pending:** The task has not been completed yet.
+- **In Progress:** Work has started but is not complete.
+
+**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` are left unchanged. The current repository has no implemented MarketPulse frontend or backend source code. Therefore, no coding or testing task is marked Done.
+
+---
+
+## M0 — Requirement Finalization and Technical Planning
+
+**Status:** Done (planning)
+
+**Objective:** Convert the approved architecture into clear, implementable requirements.
+
+### Tasks
+
+1. **Review the approved architecture document. — Done (planning)**  
+   Reviewed the modular-monolith MERN architecture, backend layers, application roles, main business modules, database entities, API flow, security approach, activity tracking, intent scoring, campaign management, analytics, tasks and notifications. Used it as the baseline for the requirements decisions below.
+
+2. **Finalize functional requirements for each module. — Done (planning)**  
+   Defined the expected behavior and key rules for authentication and users, companies, contacts, leads, website activity, intent scoring, campaigns, analytics, tasks, notifications, API validation and error handling. Clarified what the first release includes and what remains outside its scope.
+
+3. **Define user roles and permissions. — Done (planning)**  
+   Defined four roles: Admin, Sales Manager, Sales Representative and Marketing Manager. Documented the access boundaries: Admin has system-wide access; Sales Managers work within their permitted team scope; Sales Representatives work with assigned records; Marketing Managers manage campaigns and their permitted target-account data. Backend authorization must enforce these limits, not just frontend navigation.
+
+4. **Finalize database fields and relationships. — Done (planning)**  
+   Defined the first-release collections: User, AuthSession, Company, Contact, Lead, Activity, Campaign, CampaignAccount, Task and Notification. Specified their main fields, ObjectId references, timestamps and key unique indexes. Defined relationships including Company-to-Contacts/Leads/Activities, Contact-to-Leads, User-to-assigned records and the many-to-many Campaign-to-Company relationship through CampaignAccount.
+
+5. **Define lead statuses and company statuses. — Done (planning)**  
+   Defined company statuses as Prospect, Customer and Inactive. Defined lead statuses as New, Contacted, Qualified, Proposal, Converted and Lost, including allowed transitions. Reopening a Lost lead requires a reason; Converted is terminal for ordinary users. Status changes must be validated and auditable.
+
+6. **Finalize activity event types. — Done (planning)**  
+   Defined the supported event types: homepage_visit, product_page_visit, pricing_page_visit, brochure_download, contact_form_submission and repeated_visit. Each accepted event must carry the required company token/identity, visitor and session identifiers, event data, timestamp and idempotency key. Duplicate events must not be counted twice.
+
+7. **Define the intent scoring calculation and normalization strategy. — Done (planning)**  
+   Defined a rolling 30-day scoring window. Weights are homepage visit +5, product page visit +10, pricing page visit +20, brochure download +15, contact form submission +30 and repeated visit +10. The raw weighted total is capped to an integer score from 0 to 100. Classifications are Low (0–39), Medium (40–69) and High (70–100). Repeat-visit bonuses have distinct-session rules and a per-visitor cap. No time decay is used in the first release. Scoring must be recalculated deterministically from stored Activity records.
+
+8. **Define campaign performance metrics. — Done (planning)**  
+   Defined target companies, associated companies, campaign leads, converted leads, conversion rate and open pipeline, including their source records and zero-denominator behavior. Metrics such as impressions, clicks, email opens and delivered messages are excluded unless a future integration supplies those events.
+
+9. **Define the company identification mechanism for the demonstration ERP website. — Done (planning)**  
+   Selected an explicit demo-company selection flow. The demonstration website obtains a server-issued opaque token for the selected seeded company and sends it with activity events. The backend validates the token before associating activity. IP-based identification, visitor fingerprinting and claims of identifying anonymous real-world companies are excluded.
+
+10. **Prepare initial UI wireframes. — Done (planning)**  
+    Prepared low-fidelity screen layouts for the main application areas, including the dashboard, company/contact/lead views, campaigns, tasks and notifications, plus the demonstration tracking flow. These are structural wireframes, not implemented frontend screens.
+
+### M0 result
+
+The requirements and design decisions needed to start implementation are documented. This completes M0 at the planning level only. The actual application, API, database models, UI and automated tests are still pending.
+
+---
+
+## M1 — Project Initialization and Environment Setup
+
+**Status:** Pending
+
+**Objective:** Establish a clean and maintainable development environment.
+
+### Backend tasks
+
+1. Initialize Node.js project. — Pending
+2. Install Express.js. — Pending
+3. Install Mongoose. — Pending
+4. Install dotenv. — Pending
+5. Install cors. — Pending
+6. Install bcrypt and JWT dependencies. — Pending
+7. Install Socket.IO. — Pending
+8. Configure development scripts. — Pending
+9. Create the backend folder structure. — Pending
+10. Create `.env.example`. — Pending
+
+### Frontend tasks
+
+1. Initialize React using Vite. — Pending
+2. Install React Router. — Pending
+3. Install Axios. — Pending
+4. Install the selected UI and styling dependencies. — Pending
+5. Install the charting library. — Pending
+6. Create the frontend folder structure. — Pending
+7. Configure application routing. — Pending
+
+### Repository tasks
+
+1. Initialize Git. — Pending
+2. Create a `.gitignore`. — Pending
+3. Add README documentation. — Pending
+4. Define the branch and commit conventions. — Pending
+5. Create the initial project commit. — Pending
+
+**Completion evidence required:** React and Express start successfully, backend health check responds, environment variables load and no secrets are committed.
+
+---
+
+## M2 — Database and Backend Foundation
+
+**Status:** Pending
+
+**Objective:** Establish the database connection and reusable backend infrastructure.
+
+### Database configuration
+
+1. Configure MongoDB connection. — Pending
+2. Implement database connection handling. — Pending
+3. Configure connection failure handling. — Pending
+4. Create initial Mongoose schemas. — Pending
+
+### Backend infrastructure
+
+1. Configure Express middleware. — Pending
+2. Configure JSON request parsing. — Pending
+3. Configure CORS. — Pending
+4. Create centralized error handling. — Pending
+5. Create reusable asynchronous error handling. — Pending
+6. Create a consistent API response structure. — Pending
+7. Implement request validation. — Pending
+8. Configure API route registration. — Pending
+
+### Initial database models
+
+1. User model. — Pending
+2. Company model. — Pending
+3. Contact model. — Pending
+4. Lead model. — Pending
+5. Activity model. — Pending
+6. Campaign model. — Pending
+7. CampaignAccount model. — Pending
+8. Task model. — Pending
+9. Notification model. — Pending
+
+**Completion evidence required:** MongoDB connection works, schemas validate required fields, database failures are handled and invalid API requests return consistent errors.
+
+---
+
+## M3 — Authentication and Authorization
+
+**Status:** Pending
+
+**Objective:** Implement secure user authentication and role-based access control.
+
+### Backend tasks
+
+1. Implement user registration. — Pending
+2. Hash passwords using bcrypt. — Pending
+3. Implement login. — Pending
+4. Generate JWT tokens. — Pending
+5. Implement authentication middleware. — Pending
+6. Implement role-based authorization middleware. — Pending
+7. Implement current-user endpoint. — Pending
+8. Implement logout and token lifecycle handling according to the chosen JWT transport. — Pending
+9. Enforce record-level permissions. — Pending
+
+### Roles
+
+1. Admin permissions. — Defined in M0; enforcement Pending.
+2. Sales Manager permissions. — Defined in M0; enforcement Pending.
+3. Sales Representative permissions. — Defined in M0; enforcement Pending.
+4. Marketing Manager permissions. — Defined in M0; enforcement Pending.
+
+### Frontend tasks
+
+1. Create registration page. — Pending
+2. Create login page. — Pending
+3. Implement AuthContext. — Pending
+4. Implement protected routes. — Pending
+5. Implement role-based navigation. — Pending
+6. Handle authentication errors. — Pending
+7. Handle expired authentication sessions. — Pending
+
+### Testing
+
+1. Valid login. — Pending
+2. Invalid password. — Pending
+3. Duplicate email. — Pending
+4. Missing authentication token. — Pending
+5. Expired or invalid token. — Pending
+6. Unauthorized role access. — Pending
+7. Attempted access to another user's restricted records. — Pending
+
+**Completion evidence required:** Authentication works and every protected backend endpoint enforces role and record-level permissions.
+
+---
+
+## M4 — Core CRM Modules
+
+**Status:** Pending
+
+**Objective:** Implement the primary CRM functionality.
+
+### 4.1 Company Management
+
+**Backend**
+1. Create company. — Pending
+2. Retrieve companies. — Pending
+3. Retrieve individual company details. — Pending
+4. Update company. — Pending
+5. Delete or archive company according to the data-retention decision. — Pending
+6. Implement search, filtering, sorting and pagination. — Pending
+
+**Frontend**
+1. Company listing page. — Pending
+2. Company details page. — Pending
+3. Add company form. — Pending
+4. Edit company form. — Pending
+5. Search and filtering. — Pending
+6. Pagination. — Pending
+
+### 4.2 Contact Management
+
+**Backend**
+1. Create contact. — Pending
+2. Retrieve contacts. — Pending
+3. Update contact. — Pending
+4. Delete contact. — Pending
+5. Associate contact with a company. — Pending
+
+**Frontend**
+1. Contact listing. — Pending
+2. Contact details. — Pending
+3. Add and edit contact forms. — Pending
+4. Company association. — Pending
+
+### 4.3 Lead Management
+
+**Backend**
+1. Create lead. — Pending
+2. Retrieve leads. — Pending
+3. Update lead. — Pending
+4. Assign lead to sales representative. — Pending
+5. Update lead status. — Pending
+6. Associate lead with company and contact. — Pending
+
+**Frontend**
+1. Lead listing. — Pending
+2. Lead details. — Pending
+3. Lead creation form. — Pending
+4. Lead assignment interface. — Pending
+5. Status management. — Pending
+6. Filtering by status and assignee. — Pending
+
+**Completion evidence required:** Company, contact and lead CRUD operations work with valid relationships and permission checks.
+
+---
+
+## M5 — Website Activity Tracking
+
+**Status:** Pending
+
+**Objective:** Capture visitor interactions from the demonstration ERP website.
+
+### Backend tasks
+
+1. Define the activity event schema. — Defined in M0; implementation Pending.
+2. Create the activity API. — Pending
+3. Implement event validation. — Pending
+4. Implement activity persistence. — Pending
+5. Add event timestamps. — Pending
+6. Implement duplicate-event protection using idempotency keys. — Pending
+7. Associate accepted events with the appropriate demonstration company identity. — Flow defined in M0; implementation Pending.
+
+### Supported events
+
+1. Homepage visit. — Defined in M0; implementation Pending.
+2. Product page visit. — Defined in M0; implementation Pending.
+3. Pricing page visit. — Defined in M0; implementation Pending.
+4. Brochure download. — Defined in M0; implementation Pending.
+5. Contact form submission. — Defined in M0; implementation Pending.
+6. Repeated visit. — Defined in M0; implementation Pending.
+
+### ERP website tasks
+
+1. Create or configure the demonstration website. — Pending
+2. Integrate the activity tracking API. — Pending
+3. Generate visitor and session identifiers. — Pending
+4. Submit events when supported actions occur. — Pending
+5. Handle API failures without breaking normal website interactions. — Pending
+
+### Testing
+
+1. Verify each event type. — Pending
+2. Verify invalid event rejection. — Pending
+3. Verify duplicate event protection. — Pending
+4. Verify correct company association. — Pending
+5. Verify activity timestamps. — Pending
+
+**Completion evidence required:** Supported interactions are recorded and associated with the intended demonstration company.
+
+---
+
+## M6 — Buying Intent Scoring Engine
+
+**Status:** Pending
+
+**Objective:** Convert recorded website activity into company-level buying intent scores.
+
+### Backend tasks
+
+1. Create `intentScoringService.js`. — Pending
+2. Define activity weights. — Defined in M0; implementation Pending.
+3. Implement activity aggregation. — Pending
+4. Implement score normalization. — Formula defined in M0; implementation Pending.
+5. Implement intent classification. — Thresholds defined in M0; implementation Pending.
+6. Update the company intent score. — Pending
+7. Implement score recalculation. — Pending
+8. Add duplicate-event safeguards. — Rules defined in M0; implementation Pending.
+9. Expose score breakdown through the company API. — Pending
+
+### Initial scoring rules
+
+1. Homepage visit: +5. — Defined in M0; implementation Pending.
+2. Product page visit: +10. — Defined in M0; implementation Pending.
+3. Pricing page visit: +20. — Defined in M0; implementation Pending.
+4. Brochure download: +15. — Defined in M0; implementation Pending.
+5. Contact form submission: +30. — Defined in M0; implementation Pending.
+6. Repeated visit: +10. — Defined in M0; implementation Pending.
+
+### Intent classification
+
+1. Score 0–39: Low. — Defined in M0; implementation Pending.
+2. Score 40–69: Medium. — Defined in M0; implementation Pending.
+3. Score 70–100: High. — Defined in M0; implementation Pending.
+
+### Frontend tasks
+
+1. Display intent score. — Pending
+2. Display intent classification. — Pending
+3. Display activity history. — Pending
+4. Display score breakdown. — Pending
+5. Add intent filters to company listing. — Pending
+
+### Testing
+
+1. Verify each activity weight. — Pending
+2. Verify normalization boundaries. — Pending
+3. Verify classification boundaries. — Pending
+4. Verify repeated events. — Pending
+5. Verify recalculation consistency. — Pending
+6. Verify that the final score remains between 0 and 100. — Pending
+
+**Completion evidence required:** Scores are deterministically calculated from accepted activity records and displayed correctly.
+
+---
+
+## M7 — Campaign Management
+
+**Status:** Pending
+
+**Objective:** Allow marketing managers to create campaigns and identify matching companies.
+
+### Backend tasks
+
+1. Create campaign. — Pending
+2. Retrieve campaigns. — Pending
+3. Update campaigns. — Pending
+4. Manage campaign status. — Pending
+5. Implement dynamic target filters. — Pending
+6. Retrieve matching companies. — Pending
+7. Associate companies with campaigns. — Pending
+8. Prevent duplicate campaign-company associations. — Pending
+9. Calculate campaign performance metrics. — Metric definitions completed in M0; implementation Pending.
+
+### Targeting criteria
+
+1. Industry. — Defined in M0; implementation Pending.
+2. Location. — Defined in M0; implementation Pending.
+3. Company size. — Defined in M0; implementation Pending.
+4. Minimum intent score. — Defined in M0; implementation Pending.
+
+### Frontend tasks
+
+1. Campaign listing page. — Pending
+2. Create campaign form. — Pending
+3. Edit campaign form. — Pending
+4. Target audience configuration. — Pending
+5. Matching company listing. — Pending
+6. Campaign details page. — Pending
+7. Campaign performance display. — Pending
+
+### Testing
+
+1. Campaign creation. — Pending
+2. Invalid filter validation. — Pending
+3. Dynamic company filtering. — Pending
+4. Duplicate association prevention. — Pending
+5. Campaign performance calculations. — Pending
+6. Role-based access. — Pending
+
+**Completion evidence required:** Marketing Managers can create campaigns, define audiences and view matching companies from database records.
+
+---
+
+## M8 — Analytics Dashboard
+
+**Status:** Pending
+
+**Objective:** Provide a centralized view of business performance.
+
+### Backend tasks
+
+1. Create `analyticsService.js` using MongoDB aggregation pipelines. — Pending
+2. Calculate total companies. — Pending
+3. Calculate total contacts. — Pending
+4. Calculate total leads. — Pending
+5. Calculate high-intent companies. — Pending
+6. Calculate active campaigns. — Pending
+7. Calculate converted leads. — Pending
+8. Calculate conversion rate. — Formula defined in M0; implementation Pending.
+9. Calculate revenue pipeline. — Formula defined in M0; implementation Pending.
+
+### Frontend tasks
+
+1. Dashboard layout. — Pending
+2. Summary metric cards. — Pending
+3. Leads by status chart. — Pending
+4. Companies by industry chart. — Pending
+5. Monthly lead generation chart. — Pending
+6. Campaign performance chart. — Pending
+7. High-intent company list. — Pending
+8. Sales representative performance. — Pending
+
+### Important requirements
+
+1. Use actual database records. — Requirement defined; enforcement Pending.
+2. Avoid hardcoded dashboard numbers. — Requirement defined; enforcement Pending.
+3. Respect user permissions. — Requirement defined; enforcement Pending.
+4. Optimize aggregation queries. — Pending
+5. Handle empty datasets. — Requirement defined; implementation Pending.
+6. Support appropriate loading and error states. — Pending
+
+**Completion evidence required:** Dashboard metrics and visualizations use real records and respect user data scope.
+
+---
+
+## M9 — Tasks and Notifications
+
+**Status:** Pending
+
+**Objective:** Implement follow-up management and real-time user notifications.
+
+### 9.1 Task Management
+
+**Backend**
+1. Create task. — Pending
+2. Retrieve tasks. — Pending
+3. Update task. — Pending
+4. Assign task. — Pending
+5. Update task status. — Pending
+6. Filter by assignee, due date and status. — Pending
+
+**Frontend**
+1. Task listing. — Pending
+2. Task creation form. — Pending
+3. Task assignment. — Pending
+4. Due-date display. — Pending
+5. Status management. — Pending
+
+### 9.2 Notification Management
+
+**Backend**
+1. Create notification. — Pending
+2. Persist notification. — Pending
+3. Retrieve user notifications. — Pending
+4. Mark notification as read. — Pending
+5. Implement authenticated Socket.IO connections. — Pending
+6. Emit notifications to authorized users. — Pending
+
+**Frontend**
+1. Notification list. — Pending
+2. Notification indicator. — Pending
+3. Real-time notification updates. — Pending
+4. Read/unread state. — Pending
+
+### Notification triggers
+
+1. High-intent company identified. — Trigger defined in M0; implementation Pending.
+2. Lead assigned. — Trigger defined in M0; implementation Pending.
+3. Follow-up approaching its due date. — Trigger defined in M0; implementation Pending.
+4. Lead status changed. — Trigger defined in M0; implementation Pending.
+5. Campaign target reached. — Trigger defined in M0; implementation Pending.
+
+### Testing
+
+1. Task assignment. — Pending
+2. Task status updates. — Pending
+3. Notification persistence. — Pending
+4. Socket authentication. — Pending
+5. User-specific notification delivery. — Pending
+6. Notification retrieval after reconnecting. — Pending
+
+**Completion evidence required:** Users can manage tasks and receive only notifications they are authorized to access.
+
+---
+
+## M10 — Testing and Quality Assurance
+
+**Status:** Pending
+
+**Objective:** Verify the reliability, security and correctness of the complete application.
+
+### Backend testing
+
+1. Unit testing for services. — Pending
+2. API integration testing. — Pending
+3. Model validation testing. — Pending
+4. Authentication testing. — Pending
+5. Authorization testing. — Pending
+6. Error-handling testing. — Pending
+7. Intent scoring testing. — Pending
+8. Analytics calculation testing. — Pending
+
+### Frontend testing
+
+1. Component testing. — Pending
+2. Form validation. — Pending
+3. Routing and protected pages. — Pending
+4. API integration. — Pending
+5. Loading and error states. — Pending
+6. Responsive layout. — Pending
+7. Role-based navigation. — Pending
+
+### End-to-end testing
+
+1. Admin creates users. — Pending
+2. User logs in. — Pending
+3. Admin or authorized user creates a company. — Pending
+4. Contacts and leads are associated with the company. — Pending
+5. Visitor activity is submitted from the demonstration ERP website. — Pending
+6. Activity is stored. — Pending
+7. Intent score is calculated. — Pending
+8. High-intent company is identified. — Pending
+9. Authorized user receives a notification. — Pending
+10. Marketing manager creates a campaign. — Pending
+11. Matching companies are associated with the campaign. — Pending
+12. Dashboard reflects the latest data. — Pending
+13. Sales representative manages assigned leads and tasks. — Pending
+
+### Security testing
+
+1. Unauthorized API requests. — Pending
+2. Invalid JWT. — Pending
+3. Role escalation attempts. — Pending
+4. Record ownership violations. — Pending
+5. Invalid input. — Pending
+6. Sensitive data exposure. — Pending
+7. Environment secret exposure. — Pending
+
+**Completion evidence required:** Critical workflows pass, authorization is enforced and no unresolved critical defects remain.
+
+---
+
+## M11 — Deployment and Documentation
+
+**Status:** Pending
+
+**Objective:** Prepare the application for a stable deployment.
+
+### Deployment tasks
+
+1. Configure production environment variables. — Pending
+2. Deploy React frontend. — Pending
+3. Deploy Express backend. — Pending
+4. Configure MongoDB Atlas. — Pending
+5. Configure production CORS. — Pending
+6. Configure frontend API base URL. — Pending
+7. Configure Socket.IO connectivity. — Pending
+8. Verify database connectivity. — Pending
+9. Verify authentication in production. — Pending
+10. Test all major workflows. — Pending
+11. Configure appropriate logging and error monitoring. — Pending
+
+### Documentation tasks
+
+1. Complete README. — Pending
+2. Add installation instructions. — Pending
+3. Document environment variables. — Pending
+4. Document API endpoints. — Pending
+5. Document database collections. — Pending
+6. Add architecture reference. — Done (the existing `ARCHITECTURE.md` is present; it was not modified).
+7. Add implementation plan. — Done (the existing `IMPLEMENTATION_PLAN.md` is present; it was not modified).
+8. Add screenshots where useful. — Pending
+
+**Completion evidence required:** The deployed application supports the core workflow and another developer can run it using the documentation.
+
+---
+
+## M12 — Optional AI Integration
+
+**Status:** Pending (Optional; starts only after the core application is complete and tested)
+
+**Objective:** Introduce AI features without affecting the reliability of core CRM functionality.
+
+### Suggested order
+
+1. AI Account Summary. — Pending
+2. AI Sales Assistant. — Pending
+3. Natural Language Search. — Pending
+4. AI Campaign Generator. — Pending
+5. Advanced Intent Scoring. — Pending
+
+### Implementation rules
+
+1. Keep AI calls in a dedicated service layer. — Defined in architecture; implementation Pending.
+2. Keep API keys on the backend. — Defined in architecture; enforcement Pending.
+3. Validate generated output. — Defined in architecture; implementation Pending.
+4. Enforce authorization before retrieving business data. — Requirement defined in M0; enforcement Pending.
+5. Handle external provider failures. — Defined in architecture; implementation Pending.
+6. Keep the application functional when AI is unavailable. — Defined in architecture; verification Pending.
+
+**Completion evidence required:** AI features remain isolated, optional and unable to bypass security or core business rules.
+
+---
+
+## Current overall progress
+
+- M0: Complete at the requirements and planning level.
+- M1–M11: Pending.
+- M12: Pending and optional.
+- Application source code: Not started.
+- Automated tests: Not started.
+- `ARCHITECTURE.md`: Not changed as part of this progress update.
+- `IMPLEMENTATION_PLAN.md`: Not changed as part of this progress update.
+
+**Next module:** M1 — Project Initialization and Environment Setup.
