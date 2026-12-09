@@ -4,7 +4,7 @@
 **Architecture:** Modular Monolith with Layered Backend  
 **Technology:** MERN Stack  
 **Document Type:** Software Implementation Plan  
-**Status:** Proposed
+**Status:** M0 complete; implementation milestones M1–M12 pending
 
 ---
 
@@ -56,6 +56,8 @@ Each milestone must produce a working and testable part of the application befor
 ## M0 — Requirement Finalization and Technical Planning
 
 **Objective:** Convert the approved architecture into clear, implementable requirements.
+
+**Status:** Complete. The detailed decisions and acceptance requirements are maintained in [M0_REQUIREMENTS.md](M0_REQUIREMENTS.md), [ROLE_PERMISSION_MATRIX.md](ROLE_PERMISSION_MATRIX.md), and [UI_WIREFRAMES.md](UI_WIREFRAMES.md). Progress for every task in every milestone is maintained in [IMPLEMENTATION_TRACKER.md](IMPLEMENTATION_TRACKER.md).
 
 ### Tasks
 
