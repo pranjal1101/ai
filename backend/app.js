@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
-import healthRoutes from './routes/healthRoutes.js';
+import apiRoutes from './routes/index.js';
+import { ApiError } from './utils/ApiError.js';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -29,18 +30,18 @@ app.use(
       if (allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
-      const corsError = new Error('Origin not allowed by CORS');
-      corsError.statusCode = 403;
-      return callback(corsError);
+      return callback(
+        new ApiError(403, 'Origin not allowed by CORS', 'FORBIDDEN')
+      );
     },
     credentials: true,
   })
 );
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-app.use('/api', healthRoutes);
+app.use('/api', apiRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
