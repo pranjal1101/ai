@@ -12,9 +12,8 @@ function normalizeError(err) {
     return {
       statusCode: err.statusCode,
       code: err.code,
-      message: err.message,
+      message: sanitizeErrorText(err.message),
       details: err.details,
-      isOperational: true,
     };
   }
 
@@ -27,7 +26,6 @@ function normalizeError(err) {
       statusCode: 400,
       code: 'BAD_REQUEST',
       message: 'Invalid JSON payload',
-      isOperational: true,
     };
   }
 
@@ -42,7 +40,6 @@ function normalizeError(err) {
       code: 'VALIDATION_ERROR',
       message: 'Validation failed',
       details,
-      isOperational: true,
     };
   }
 
@@ -53,7 +50,6 @@ function normalizeError(err) {
       code: 'BAD_REQUEST',
       message: `Invalid ${err.path || 'identifier'} format`,
       details: [{ field: err.path || 'id', message: `Invalid ${err.path || 'value'}` }],
-      isOperational: true,
     };
   }
 
@@ -75,7 +71,6 @@ function normalizeError(err) {
             })),
           }
         : {}),
-      isOperational: true,
     };
   }
 
@@ -98,7 +93,6 @@ function normalizeError(err) {
               ? 'CONFLICT'
               : 'INTERNAL_SERVER_ERROR',
     message: sanitizeErrorText(err?.message || 'Internal server error'),
-    isOperational: statusCode < 500,
   };
 }
 
@@ -121,18 +115,20 @@ export function notFoundHandler(req, res, next) {
 export function errorHandler(err, req, res, _next) {
   const isDevelopment = process.env.NODE_ENV === 'development';
   const normalized = normalizeError(err);
+  const isServerError = normalized.statusCode >= 500;
 
   const responseMessage =
-    !isDevelopment && normalized.statusCode >= 500 && !normalized.isOperational
-      ? 'Internal server error'
-      : normalized.message;
+    !isDevelopment && isServerError ? 'Internal server error' : normalized.message;
+
+  const includeDetails =
+    normalized.details !== undefined && (isDevelopment || !isServerError);
 
   res.status(normalized.statusCode).json({
     success: false,
     message: responseMessage,
     error: {
       code: normalized.code,
-      ...(normalized.details !== undefined ? { details: normalized.details } : {}),
+      ...(includeDetails ? { details: normalized.details } : {}),
       ...(isDevelopment && err?.stack ? { stack: sanitizeErrorText(err.stack) } : {}),
     },
   });
