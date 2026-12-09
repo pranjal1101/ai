@@ -91,11 +91,11 @@ The requirements and design decisions needed to start implementation are documen
 
 ### Repository tasks
 
-1. Initialize Git. — Pending
+1. Initialize Git. — Done (repository level; this GitHub repository is already initialized and contains commits).
 2. Create a `.gitignore`. — Pending
 3. Add README documentation. — Pending
 4. Define the branch and commit conventions. — Pending
-5. Create the initial project commit. — Pending
+5. Create the initial project commit. — Done (repository already has an initial commit; the MarketPulse application source is still not implemented).
 
 **Completion evidence required:** React and Express start successfully, backend health check responds, environment variables load and no secrets are committed.
 
