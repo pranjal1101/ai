@@ -16,11 +16,10 @@ import Campaign from '../models/Campaign.js';
 import CampaignAccount from '../models/CampaignAccount.js';
 import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
+import { resolveSuiteTestUri, safeClearCollections } from './helpers/testDb.js';
 
 const BACKEND_DIR = path.resolve(import.meta.dirname, '..');
-const TEST_MONGODB_URI =
-  process.env.TEST_MONGODB_URI ||
-  'mongodb://127.0.0.1:27017/marketpulse_test_phase2e';
+const TEST_MONGODB_URI = resolveSuiteTestUri('phase2e');
 
 const ALL_MODELS = [
   User,
@@ -33,10 +32,6 @@ const ALL_MODELS = [
   Task,
   Notification,
 ];
-
-async function clearAllModelCollections() {
-  await Promise.all(ALL_MODELS.map((Model) => Model.deleteMany({})));
-}
 
 function spawnBackendProcess(envOverrides) {
   const child = spawn('node', ['server.js'], {
@@ -256,18 +251,18 @@ describe('Phase 2E M2 integration and regression verification', () => {
   describe('All nine Mongoose models and cross-model relationships', () => {
     before(async () => {
       await mongoose.connect(TEST_MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
-      await clearAllModelCollections();
+      await safeClearCollections(ALL_MODELS);
       await Promise.all(ALL_MODELS.map((Model) => Model.init()));
     });
 
     beforeEach(async () => {
-      await clearAllModelCollections();
+      await safeClearCollections(ALL_MODELS);
     });
 
     after(async () => {
       try {
         if (mongoose.connection.readyState === 1) {
-          await clearAllModelCollections();
+          await safeClearCollections(ALL_MODELS);
         }
       } finally {
         if (mongoose.connection.readyState !== 0) {

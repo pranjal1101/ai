@@ -6,19 +6,16 @@ import Campaign from '../models/Campaign.js';
 import CampaignAccount from '../models/CampaignAccount.js';
 import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
+import { resolveSuiteTestUri, safeClearCollections } from './helpers/testDb.js';
 
-const TEST_MONGODB_URI =
-  process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/marketpulse_test_phase2d';
-
-async function clearPhase2DCollections() {
-  await Promise.all([
-    Activity.deleteMany({}),
-    Campaign.deleteMany({}),
-    CampaignAccount.deleteMany({}),
-    Task.deleteMany({}),
-    Notification.deleteMany({}),
-  ]);
-}
+const PHASE2D_MODELS = [
+  Activity,
+  Campaign,
+  CampaignAccount,
+  Task,
+  Notification,
+];
+const TEST_MONGODB_URI = resolveSuiteTestUri('phase2d');
 
 function hasIndexSpec(indexes, expectedKeys) {
   return indexes.some(([spec]) =>
@@ -29,24 +26,18 @@ function hasIndexSpec(indexes, expectedKeys) {
 describe('Phase 2D remaining Mongoose models', () => {
   before(async () => {
     await mongoose.connect(TEST_MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
-    await clearPhase2DCollections();
-    await Promise.all([
-      Activity.init(),
-      Campaign.init(),
-      CampaignAccount.init(),
-      Task.init(),
-      Notification.init(),
-    ]);
+    await safeClearCollections(PHASE2D_MODELS);
+    await Promise.all(PHASE2D_MODELS.map((Model) => Model.init()));
   });
 
   beforeEach(async () => {
-    await clearPhase2DCollections();
+    await safeClearCollections(PHASE2D_MODELS);
   });
 
   after(async () => {
     try {
       if (mongoose.connection.readyState === 1) {
-        await clearPhase2DCollections();
+        await safeClearCollections(PHASE2D_MODELS);
       }
     } finally {
       if (mongoose.connection.readyState !== 0) {

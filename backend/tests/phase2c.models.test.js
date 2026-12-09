@@ -5,9 +5,10 @@ import User, { USER_ROLES } from '../models/User.js';
 import Company, { INTENT_CLASSIFICATIONS } from '../models/Company.js';
 import Contact from '../models/Contact.js';
 import Lead from '../models/Lead.js';
+import { resolveSuiteTestUri, safeClearCollections } from './helpers/testDb.js';
 
-const TEST_MONGODB_URI =
-  process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/marketpulse_test_phase2c';
+const PHASE2C_MODELS = [User, Company, Contact, Lead];
+const TEST_MONGODB_URI = resolveSuiteTestUri('phase2c');
 
 function hasIndexKey(indexes, field) {
   return indexes.some(
@@ -15,35 +16,21 @@ function hasIndexKey(indexes, field) {
   );
 }
 
-async function clearTestCollections() {
-  await Promise.all([
-    User.deleteMany({}),
-    Company.deleteMany({}),
-    Contact.deleteMany({}),
-    Lead.deleteMany({}),
-  ]);
-}
-
 describe('Phase 2C initial Mongoose models', () => {
   before(async () => {
     await mongoose.connect(TEST_MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
-    await clearTestCollections();
-    await Promise.all([
-      User.init(),
-      Company.init(),
-      Contact.init(),
-      Lead.init(),
-    ]);
+    await safeClearCollections(PHASE2C_MODELS);
+    await Promise.all(PHASE2C_MODELS.map((Model) => Model.init()));
   });
 
   beforeEach(async () => {
-    await clearTestCollections();
+    await safeClearCollections(PHASE2C_MODELS);
   });
 
   after(async () => {
     try {
       if (mongoose.connection.readyState === 1) {
-        await clearTestCollections();
+        await safeClearCollections(PHASE2C_MODELS);
       }
     } finally {
       if (mongoose.connection.readyState !== 0) {
