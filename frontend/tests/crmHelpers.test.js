@@ -1,15 +1,21 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildCampaignListQuery,
+  buildCampaignMatchingQuery,
   buildCompanyListQuery,
+  CAMPAIGN_STATUSES,
   extractApiErrorMessage,
   formatActivityEventLabel,
   formatActivityMetadataSummary,
+  formatCurrencyUsd,
   formatIntentWindow,
   getAvailableLeadTransitions,
   getIntentTone,
   INTENT_CLASSIFICATIONS,
+  normalizeDashboardAnalytics,
   requiresStatusChangeReason,
+  validateCampaignForm,
   validateCompanyForm,
   validateContactForm,
   validateLeadForm,
@@ -200,5 +206,103 @@ describe('Frontend M4 CRM helpers and validators', () => {
       '2026-12-01T00:00:00.000Z'
     );
     assert.ok(formatted.includes('–'));
+  });
+
+  it('validates campaign forms, builds targeting queries, and normalizes dashboard analytics safely', () => {
+    assert.deepEqual(CAMPAIGN_STATUSES, [
+      'Draft',
+      'Active',
+      'Paused',
+      'Completed',
+    ]);
+
+    const invalidCampaign = validateCampaignForm({
+      name: 'A',
+      minimumIntentScore: 150,
+      status: 'Invalid',
+      startDate: '2026-05-10',
+      endDate: '2026-05-01',
+    });
+    assert.ok(invalidCampaign.name);
+    assert.ok(invalidCampaign.minimumIntentScore);
+    assert.ok(invalidCampaign.status);
+    assert.ok(invalidCampaign.endDate);
+
+    assert.deepEqual(
+      validateCampaignForm({
+        name: 'Q2 Jewellery ABM',
+        minimumIntentScore: 60,
+        status: 'Active',
+        startDate: '2026-04-01',
+        endDate: '2026-06-30',
+      }),
+      {}
+    );
+
+    assert.deepEqual(
+      buildCampaignListQuery({
+        search: '  Jewel ',
+        status: 'Active',
+        targetIndustry: 'Jewellery',
+        sortBy: 'name',
+        sortOrder: 'asc',
+        page: 2,
+        limit: 5,
+      }),
+      {
+        page: 2,
+        limit: 5,
+        sortBy: 'name',
+        sortOrder: 'asc',
+        search: 'Jewel',
+        status: 'Active',
+        targetIndustry: 'Jewellery',
+      }
+    );
+
+    assert.deepEqual(
+      buildCampaignMatchingQuery({
+        targetIndustry: 'Jewellery',
+        targetLocation: 'India',
+        targetCompanySize: 'Medium',
+        minimumIntentScore: '60',
+      }),
+      {
+        targetIndustry: 'Jewellery',
+        targetLocation: 'India',
+        targetCompanySize: 'Medium',
+        minimumIntentScore: 60,
+      }
+    );
+
+    assert.equal(formatCurrencyUsd(45000), '$45,000');
+    assert.equal(formatCurrencyUsd(null), '$0');
+
+    const emptyAnalytics = normalizeDashboardAnalytics({});
+    assert.equal(emptyAnalytics.summary.totalCompanies, 0);
+    assert.equal(emptyAnalytics.summary.conversionRate, 0);
+    assert.deepEqual(emptyAnalytics.charts.leadsByStatus, []);
+    assert.deepEqual(emptyAnalytics.charts.salesRepPerformance, []);
+
+    const populated = normalizeDashboardAnalytics({
+      scope: {
+        role: 'Admin',
+        canViewLeads: true,
+        canViewCampaigns: true,
+        canViewSalesRepPerf: true,
+      },
+      summary: {
+        totalCompanies: 10,
+        convertedLeads: 2,
+        conversionRate: 40,
+        revenuePipeline: 85000,
+      },
+      charts: {
+        leadsByStatus: [{ status: 'New', count: 3, totalValue: 85000 }],
+      },
+    });
+    assert.equal(populated.summary.totalCompanies, 10);
+    assert.equal(populated.summary.revenuePipeline, 85000);
+    assert.equal(populated.charts.leadsByStatus.length, 1);
   });
 });

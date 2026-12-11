@@ -13,7 +13,10 @@ export function getNavItemsForRole(role) {
     return items;
   }
 
-  items.push({ to: '/account', label: 'Account' });
+  items.push(
+    { to: '/account', label: 'Account' },
+    { to: '/dashboard', label: 'Dashboard' }
+  );
 
   if (CRM_ROLES.includes(role)) {
     items.push(
@@ -28,7 +31,7 @@ export function getNavItemsForRole(role) {
   }
 
   if (MARKETING_ROLES.includes(role)) {
-    items.push({ to: '/marketing', label: 'Marketing' });
+    items.push({ to: '/campaigns', label: 'Campaigns' });
   }
 
   if (role === 'Admin') {
