@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, RefreshCw, XCircle } from 'lucide-react';
+import AppHeader from '../components/layout/AppHeader';
 import { API_BASE_URL } from '../services/api';
 import { fetchBackendHealth } from '../services/healthService';
 
@@ -92,22 +93,7 @@ export default function HomePage() {
 
   return (
     <div className="mp-shell">
-      <header className="mp-header">
-        <div className="mp-header-inner">
-          <div className="mp-brand">
-            <div className="mp-brand-mark" aria-hidden="true">
-              MP
-            </div>
-            <div>
-              <p className="mp-brand-title">MarketPulse</p>
-              <p className="mp-brand-subtitle">
-                CRM &amp; Account-Intelligence Platform
-              </p>
-            </div>
-          </div>
-          <span className="mp-env-pill">M1 Development Setup</span>
-        </div>
-      </header>
+      <AppHeader />
 
       <main className="mp-main">
         <section className="mp-card" aria-labelledby="platform-overview-title">
