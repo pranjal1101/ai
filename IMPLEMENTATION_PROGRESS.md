@@ -262,22 +262,22 @@ The requirements and design decisions needed to start implementation are documen
 
 ### Backend tasks
 
-1. Define the activity event schema. — Defined in M0; implementation Pending.
+1. Define the activity event schema. — Defined in M0; implemented and verified.
 2. Create the activity API. — Done
 3. Implement event validation. — Done
 4. Implement activity persistence. — Done
 5. Add event timestamps. — Done
 6. Implement duplicate-event protection using idempotency keys. — Done
-7. Associate accepted events with the appropriate demonstration company identity. — Flow defined in M0; implementation Pending.
+7. Associate accepted events with the appropriate demonstration company identity. — Flow defined in M0; implemented and verified.
 
 ### Supported events
 
-1. Homepage visit. — Defined in M0; implementation Pending.
-2. Product page visit. — Defined in M0; implementation Pending.
-3. Pricing page visit. — Defined in M0; implementation Pending.
-4. Brochure download. — Defined in M0; implementation Pending.
-5. Contact form submission. — Defined in M0; implementation Pending.
-6. Repeated visit. — Defined in M0; implementation Pending.
+1. Homepage visit. — Defined in M0; implemented and verified.
+2. Product page visit. — Defined in M0; implemented and verified.
+3. Pricing page visit. — Defined in M0; implemented and verified.
+4. Brochure download. — Defined in M0; implemented and verified.
+5. Contact form submission. — Defined in M0; implemented and verified.
+6. Repeated visit. — Defined in M0; implemented and verified.
 
 ### ERP website tasks
 
