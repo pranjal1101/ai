@@ -17,6 +17,7 @@ import {
   computeIntentScoreFromActivities,
   normalizeIntentScore,
   recalculateCompanyIntentScore,
+  refreshScopedCompanyIntentScores,
   resolveScoringWindow,
 } from '../services/intentScoringService.js';
 import { ACTIVITY_EVENT_TYPES } from '../utils/crmConstants.js';
@@ -1053,8 +1054,6 @@ describe('Phase 6 Buying Intent Scoring Engine (M6)', () => {
           throw raceDupError;
         },
       });
-      // Notice wait: Activity.findOne runs first in normal execution; to exercise catch(11000),
-      // test by inserting during createActivity right before throwing 11000 on a fresh key!
       assert.equal(raceResult.duplicate, true);
       assert.equal((await Company.findById(apex._id)).intentScore, 50);
       assert.equal(
@@ -1087,6 +1086,151 @@ describe('Phase 6 Buying Intent Scoring Engine (M6)', () => {
         (await Company.findById(apex._id)).intentClassification,
         'High Intent'
       );
+    });
+
+    it('processes Company refreshes in strictly bounded keyset batches and prevents stale refreshes from overwriting newer scores', async () => {
+      // Create 5 companies and verify bounded batchSize=2 processes in 3 keyset batches (2 + 2 + 1)
+      const createdCompanies = await Company.create([
+        { name: 'Batch Co 1', status: 'Prospect', intentScore: 99, intentClassification: 'High Intent' },
+        { name: 'Batch Co 2', status: 'Prospect', intentScore: 99, intentClassification: 'High Intent' },
+        { name: 'Batch Co 3', status: 'Prospect', intentScore: 99, intentClassification: 'High Intent' },
+        { name: 'Batch Co 4', status: 'Prospect', intentScore: 99, intentClassification: 'High Intent' },
+        { name: 'Batch Co 5', status: 'Prospect', intentScore: 99, intentClassification: 'High Intent' },
+      ]);
+
+      // Give Batch Co 1..3 Lead assignments for Rep A; Co 4..5 remain unassigned
+      await Lead.create(
+        createdCompanies.slice(0, 3).map((company, idx) => ({
+          title: `Batch Lead ${idx + 1}`,
+          companyId: company._id,
+          assignedTo: repA._id,
+          status: 'New',
+        }))
+      );
+
+      // Rep A bounded refresh across 3 assigned companies with batchSize=2 -> 2 batches (2 + 1)
+      const repAssignedIds = createdCompanies.slice(0, 3).map((c) => c._id);
+      const repBatchStats = await refreshScopedCompanyIntentScores(
+        { _id: { $in: repAssignedIds } },
+        { referenceTime: new Date(), batchSize: 2 }
+      );
+      assert.equal(repBatchStats.matchedCompanies, 3);
+      assert.equal(repBatchStats.batchesProcessed, 2);
+      assert.equal(repBatchStats.updatedCount, 3);
+
+      // Admin bounded refresh across all 5 companies with batchSize=2 -> 3 batches (2 + 2 + 1)
+      const adminBatchStats = await refreshScopedCompanyIntentScores(
+        {},
+        { referenceTime: new Date(), batchSize: 2 }
+      );
+      assert.equal(adminBatchStats.matchedCompanies, 5);
+      assert.equal(adminBatchStats.batchesProcessed, 3);
+      assert.equal(adminBatchStats.updatedCount, 2); // Only Co 4 and Co 5 remained stale
+
+      // Stale-overwrite guard #1: newer Activity committed after referenceTime prevents older refresh overwrite
+      const raceCo = createdCompanies[0];
+      const tOlder = new Date('2026-11-15T12:00:00.000Z');
+      const tNewer = new Date('2026-11-16T12:00:00.000Z');
+      await Activity.create([
+        {
+          companyId: raceCo._id,
+          visitorId: 'v-stale',
+          sessionId: 's-stale-1',
+          eventType: 'pricing_page_visit', // +20 at tOlder
+          page: '/pricing',
+          timestamp: tOlder,
+          idempotencyKey: 'stale-guard-older',
+        },
+        {
+          companyId: raceCo._id,
+          visitorId: 'v-stale',
+          sessionId: 's-stale-2',
+          eventType: 'contact_form_submission', // +30 at tNewer (total 50 / Medium Intent)
+          page: '/contact',
+          timestamp: tNewer,
+          idempotencyKey: 'stale-guard-newer',
+        },
+      ]);
+      await recalculateCompanyIntentScore(raceCo._id, { referenceTime: tNewer });
+      assert.equal((await Company.findById(raceCo._id)).intentScore, 50);
+
+      // Older referenceTime refresh (tOlder) must NOT overwrite the newer 50 / Medium Intent score back to 20
+      const staleRecalc = await recalculateCompanyIntentScore(raceCo._id, {
+        referenceTime: tOlder,
+      });
+      assert.equal(staleRecalc.skippedStale, true);
+      assert.equal((await Company.findById(raceCo._id)).intentScore, 50);
+      assert.equal(
+        (await Company.findById(raceCo._id)).intentClassification,
+        'Medium Intent'
+      );
+
+      const staleListStats = await refreshScopedCompanyIntentScores(
+        { _id: raceCo._id },
+        { referenceTime: tOlder, batchSize: 2 }
+      );
+      assert.equal(staleListStats.skippedStaleCount, 1);
+      assert.equal((await Company.findById(raceCo._id)).intentScore, 50);
+
+      // Stale-overwrite guard #2: concurrent live Activity update during in-flight bulkWrite CAS check
+      const casCo = createdCompanies[1];
+      // Simulate casCo having an aged-out activity (so stale refresh tries to set 0),
+      // while a new live event commits mid-flight (raising score to 70 / High Intent) before bulkWrite!
+      await Company.findByIdAndUpdate(casCo._id, {
+        $set: { intentScore: 20, intentClassification: 'Low Intent' },
+      });
+      let injectedMidFlight = false;
+      const casRes = await listCompanies(
+        { id: String(adminUser._id), role: 'Admin' },
+        { search: 'Batch Co 2' },
+        {
+          referenceTime: tNewer,
+          batchSize: 2,
+          beforePersist: async () => {
+            if (injectedMidFlight) return;
+            injectedMidFlight = true;
+            await Activity.create([
+              {
+                companyId: casCo._id,
+                visitorId: 'v-cas',
+                sessionId: 's-cas-1',
+                eventType: 'contact_form_submission',
+                page: '/contact',
+                timestamp: tNewer,
+                idempotencyKey: 'cas-midflight-1',
+              },
+              {
+                companyId: casCo._id,
+                visitorId: 'v-cas',
+                sessionId: 's-cas-2',
+                eventType: 'contact_form_submission',
+                page: '/contact',
+                timestamp: tNewer,
+                idempotencyKey: 'cas-midflight-2',
+              },
+              {
+                companyId: casCo._id,
+                visitorId: 'v-cas',
+                sessionId: 's-cas-3',
+                eventType: 'product_page_visit',
+                page: '/products',
+                timestamp: tNewer,
+                idempotencyKey: 'cas-midflight-3',
+              },
+            ]);
+            await recalculateCompanyIntentScore(casCo._id, {
+              referenceTime: tNewer,
+              syncLatest: true,
+            });
+          },
+        }
+      );
+      // Even though the in-flight list refresh computed 0 before beforePersist ran,
+      // optimistic CAS refused to overwrite the concurrent 70 / High Intent update!
+      assert.equal(casRes.items.length, 1);
+      assert.equal(casRes.items[0].intentScore, 70);
+      assert.equal(casRes.items[0].intentClassification, 'High Intent');
+      assert.equal((await Company.findById(casCo._id)).intentScore, 70);
     });
   });
 });

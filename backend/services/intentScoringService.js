@@ -238,44 +238,100 @@ export async function calculateCompanyIntentBreakdown(
 
 /**
  * Deterministically recalculate a company's intent score from stored Activity records
- * and atomically persist intentScore and intentClassification on Company.
+ * and atomically persist intentScore and intentClassification on Company using optimistic CAS.
+ *
+ * When `syncLatest` is false (default for fixed reference-time refreshes), a newer Activity
+ * timestamp (> windowEnd) or concurrent Company score modification (updatedAt/score mismatch)
+ * prevents stale refreshes from overwriting newer scores.
+ * When `syncLatest` is true (live ingestion/recovery), a single CAS retry reloads at current time.
  */
 export async function recalculateCompanyIntentScore(
   companyId,
-  { referenceTime = new Date() } = {}
+  { referenceTime = new Date(), syncLatest = false, beforePersist } = {}
 ) {
   const idStr = assertValidCompanyId(companyId);
-  const exists = await Company.exists({ _id: idStr });
-  if (!exists) {
-    throw new ApiError(404, 'Company not found', 'NOT_FOUND');
-  }
+  const maxAttempts = syncLatest ? 2 : 1;
 
-  const breakdown = await calculateCompanyIntentBreakdown(idStr, {
-    referenceTime,
-  });
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const effectiveRef = attempt === 0 ? referenceTime : new Date();
+    const snapshot = await Company.findById(idStr)
+      .select('_id intentScore intentClassification updatedAt')
+      .lean();
+    if (!snapshot) {
+      throw new ApiError(404, 'Company not found', 'NOT_FOUND');
+    }
 
-  const company = await Company.findOneAndUpdate(
-    { _id: idStr },
-    {
-      $set: {
-        intentScore: breakdown.finalScore,
-        intentClassification: breakdown.classification,
+    const { windowEnd } = resolveScoringWindow(effectiveRef);
+    const hasNewerActivity = Boolean(
+      await Activity.exists({
+        companyId: idStr,
+        timestamp: { $gt: windowEnd },
+      })
+    );
+
+    if (hasNewerActivity) {
+      if (syncLatest && attempt + 1 < maxAttempts) {
+        continue;
+      }
+      const currentCompany = await Company.findById(idStr);
+      const currentBreakdown = await calculateCompanyIntentBreakdown(idStr, {
+        referenceTime: new Date(),
+      });
+      return { company: currentCompany, breakdown: currentBreakdown, skippedStale: true };
+    }
+
+    const breakdown = await calculateCompanyIntentBreakdown(idStr, {
+      referenceTime: effectiveRef,
+    });
+
+    if (typeof beforePersist === 'function') {
+      await beforePersist(snapshot, breakdown, attempt);
+    }
+
+    if (
+      snapshot.intentScore === breakdown.finalScore &&
+      snapshot.intentClassification === breakdown.classification
+    ) {
+      const currentCompany = await Company.findById(idStr);
+      return { company: currentCompany, breakdown };
+    }
+
+    const updated = await Company.findOneAndUpdate(
+      {
+        _id: idStr,
+        intentScore: snapshot.intentScore,
+        intentClassification: snapshot.intentClassification,
+        updatedAt: snapshot.updatedAt,
       },
-    },
-    { returnDocument: 'after' }
-  );
+      {
+        $set: {
+          intentScore: breakdown.finalScore,
+          intentClassification: breakdown.classification,
+        },
+      },
+      { returnDocument: 'after' }
+    );
 
-  return { company, breakdown };
+    if (updated) {
+      return { company: updated, breakdown };
+    }
+
+    if (!syncLatest || attempt + 1 >= maxAttempts) {
+      const currentCompany = await Company.findById(idStr);
+      return { company: currentCompany, breakdown, skippedStale: true };
+    }
+  }
 }
 
 /**
  * Authorized breakdown lookup for authenticated CRM users.
- * Enforces record-level company permissions and syncs persisted score if out of window.
+ * Enforces record-level company permissions and syncs persisted score safely without
+ * overwriting concurrent newer updates.
  */
 export async function getAuthorizedCompanyIntentBreakdown(
   user,
   companyId,
-  { referenceTime = new Date(), recalculate = false } = {}
+  { referenceTime = new Date(), recalculate = false, beforePersist } = {}
 ) {
   const idStr = assertValidCompanyId(companyId);
   const company = await Company.findById(idStr);
@@ -292,26 +348,48 @@ export async function getAuthorizedCompanyIntentBreakdown(
     );
   }
 
+  const { windowEnd } = resolveScoringWindow(referenceTime);
   const breakdown = await calculateCompanyIntentBreakdown(idStr, {
     referenceTime,
   });
 
   let updatedCompany = company;
-  if (
-    recalculate ||
+  const needsSync =
     company.intentScore !== breakdown.finalScore ||
-    company.intentClassification !== breakdown.classification
-  ) {
-    updatedCompany = await Company.findOneAndUpdate(
-      { _id: idStr },
-      {
-        $set: {
-          intentScore: breakdown.finalScore,
-          intentClassification: breakdown.classification,
-        },
-      },
-      { returnDocument: 'after' }
+    company.intentClassification !== breakdown.classification;
+
+  if (recalculate || needsSync) {
+    const hasNewerActivity = Boolean(
+      await Activity.exists({
+        companyId: idStr,
+        timestamp: { $gt: windowEnd },
+      })
     );
+
+    if (!hasNewerActivity) {
+      if (typeof beforePersist === 'function') {
+        await beforePersist(company, breakdown);
+      }
+
+      if (needsSync) {
+        const casUpdated = await Company.findOneAndUpdate(
+          {
+            _id: idStr,
+            intentScore: company.intentScore,
+            intentClassification: company.intentClassification,
+            updatedAt: company.updatedAt,
+          },
+          {
+            $set: {
+              intentScore: breakdown.finalScore,
+              intentClassification: breakdown.classification,
+            },
+          },
+          { returnDocument: 'after' }
+        );
+        updatedCompany = casUpdated || (await Company.findById(idStr));
+      }
+    }
   }
 
   return {
@@ -320,46 +398,59 @@ export async function getAuthorizedCompanyIntentBreakdown(
   };
 }
 
-const DEFAULT_REFRESH_CHUNK_SIZE = 200;
+const DEFAULT_REFRESH_BATCH_SIZE = 200;
 
 /**
  * Batch-refresh persisted Company intentScore and intentClassification against the
- * current rolling 30-day window in bounded chunks so Company listings and intent filters
- * stay synchronized without an N+1 query pattern.
+ * current rolling 30-day window in bounded chunks using optimistic CAS and newer-activity
+ * guards so stale refreshes never overwrite newer scores.
  */
 export async function refreshCompanyIntentScores(
   companies = [],
-  { referenceTime = new Date(), chunkSize = DEFAULT_REFRESH_CHUNK_SIZE } = {}
+  {
+    referenceTime = new Date(),
+    chunkSize = DEFAULT_REFRESH_BATCH_SIZE,
+    beforePersist,
+  } = {}
 ) {
   if (!Array.isArray(companies) || companies.length === 0) {
-    return 0;
+    return { updatedCount: 0, skippedStaleCount: 0 };
   }
 
-  const normalizedChunkSize =
-    Number.isInteger(chunkSize) && chunkSize > 0
-      ? chunkSize
-      : DEFAULT_REFRESH_CHUNK_SIZE;
+  const boundedChunkSize = Math.min(
+    DEFAULT_REFRESH_BATCH_SIZE,
+    Math.max(1, Number.isInteger(chunkSize) ? chunkSize : DEFAULT_REFRESH_BATCH_SIZE)
+  );
   const { windowStart, windowEnd } = resolveScoringWindow(referenceTime);
+  const endMs = windowEnd.getTime();
   let updatedCount = 0;
+  let skippedStaleCount = 0;
 
-  for (let offset = 0; offset < companies.length; offset += normalizedChunkSize) {
-    const chunk = companies.slice(offset, offset + normalizedChunkSize);
+  for (let offset = 0; offset < companies.length; offset += boundedChunkSize) {
+    const chunk = companies.slice(offset, offset + boundedChunkSize);
     const chunkIds = chunk.map((company) => company._id);
 
+    // Fetch from windowStart without upper bound so any newer activity (> windowEnd)
+    // is detected in the same batched query.
     const chunkActivities = await Activity.find({
       companyId: { $in: chunkIds },
-      timestamp: {
-        $gte: windowStart,
-        $lte: windowEnd,
-      },
+      timestamp: { $gte: windowStart },
     })
       .select('_id companyId visitorId sessionId eventType timestamp idempotencyKey')
       .sort({ timestamp: 1, _id: 1 })
       .lean();
 
     const activitiesByCompany = new Map();
+    const companiesWithNewerActivity = new Set();
+
     for (const activity of chunkActivities) {
       const key = String(activity.companyId);
+      const tsMs = new Date(activity.timestamp).getTime();
+      if (tsMs > endMs) {
+        companiesWithNewerActivity.add(key);
+        continue;
+      }
+
       const list = activitiesByCompany.get(key);
       if (list) {
         list.push(activity);
@@ -370,9 +461,15 @@ export async function refreshCompanyIntentScores(
 
     const bulkOperations = [];
     for (const company of chunk) {
+      const key = String(company._id);
+      if (companiesWithNewerActivity.has(key)) {
+        skippedStaleCount += 1;
+        continue;
+      }
+
       const breakdown = computeIntentScoreFromActivities(
         company._id,
-        activitiesByCompany.get(String(company._id)) || [],
+        activitiesByCompany.get(key) || [],
         { windowStart, windowEnd }
       );
 
@@ -382,25 +479,105 @@ export async function refreshCompanyIntentScores(
       ) {
         bulkOperations.push({
           updateOne: {
-            filter: { _id: company._id },
+            filter: {
+              _id: company._id,
+              intentScore: company.intentScore,
+              intentClassification: company.intentClassification,
+              updatedAt: company.updatedAt,
+            },
             update: {
               $set: {
                 intentScore: breakdown.finalScore,
                 intentClassification: breakdown.classification,
               },
+              $currentDate: { updatedAt: true },
             },
           },
         });
       }
     }
 
+    if (typeof beforePersist === 'function') {
+      await beforePersist(chunk, bulkOperations);
+    }
+
     if (bulkOperations.length > 0) {
       const writeResult = await Company.bulkWrite(bulkOperations, {
         ordered: false,
       });
-      updatedCount += writeResult.modifiedCount ?? bulkOperations.length;
+      const modified = writeResult.modifiedCount ?? 0;
+      updatedCount += modified;
+      if (modified < bulkOperations.length) {
+        skippedStaleCount += bulkOperations.length - modified;
+      }
     }
   }
 
-  return updatedCount;
+  return { updatedCount, skippedStaleCount };
+}
+
+/**
+ * Stream and refresh accessible companies matching `baseFilter` in strictly bounded
+ * keyset (_id) batches so peak memory stays O(batchSize) regardless of total CRM companies.
+ */
+export async function refreshScopedCompanyIntentScores(
+  baseFilter = {},
+  {
+    referenceTime = new Date(),
+    batchSize = DEFAULT_REFRESH_BATCH_SIZE,
+    beforePersist,
+  } = {}
+) {
+  const boundedBatchSize = Math.min(
+    DEFAULT_REFRESH_BATCH_SIZE,
+    Math.max(1, Number.isInteger(batchSize) ? batchSize : DEFAULT_REFRESH_BATCH_SIZE)
+  );
+
+  let lastId = null;
+  let matchedCompanies = 0;
+  let batchesProcessed = 0;
+  let updatedCount = 0;
+  let skippedStaleCount = 0;
+
+  while (true) {
+    const batchFilter = { ...baseFilter };
+    if (lastId) {
+      batchFilter._id = baseFilter._id
+        ? { ...baseFilter._id, $gt: lastId }
+        : { $gt: lastId };
+    }
+
+    const batch = await Company.find(batchFilter)
+      .sort({ _id: 1 })
+      .limit(boundedBatchSize)
+      .select('_id intentScore intentClassification updatedAt')
+      .lean();
+
+    if (batch.length === 0) {
+      break;
+    }
+
+    matchedCompanies += batch.length;
+    batchesProcessed += 1;
+    lastId = batch[batch.length - 1]._id;
+
+    const batchResult = await refreshCompanyIntentScores(batch, {
+      referenceTime,
+      chunkSize: boundedBatchSize,
+      beforePersist,
+    });
+    updatedCount += batchResult.updatedCount;
+    skippedStaleCount += batchResult.skippedStaleCount;
+
+    if (batch.length < boundedBatchSize) {
+      break;
+    }
+  }
+
+  return {
+    matchedCompanies,
+    batchesProcessed,
+    updatedCount,
+    skippedStaleCount,
+  };
 }

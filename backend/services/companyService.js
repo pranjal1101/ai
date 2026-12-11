@@ -13,7 +13,7 @@ import {
 } from '../utils/queryOptions.js';
 import {
   getAuthorizedCompanyIntentBreakdown,
-  refreshCompanyIntentScores,
+  refreshScopedCompanyIntentScores,
 } from './intentScoringService.js';
 
 const ALLOWED_SORT_FIELDS = [
@@ -111,7 +111,7 @@ export async function createCompany(payload) {
 export async function listCompanies(
   user,
   query = {},
-  { referenceTime = new Date() } = {}
+  { referenceTime = new Date(), batchSize, beforePersist } = {}
 ) {
   const { page, limit, skip } = parsePagination(query);
   const sort = parseSort(query, ALLOWED_SORT_FIELDS, { createdAt: -1 });
@@ -170,20 +170,20 @@ export async function listCompanies(
     };
   }
 
-  // Refresh scores for accessible base-filtered companies against the rolling 30-day window
-  // before applying intentClassification filtering, sorting, and final pagination.
-  const scopedCompanies = await Company.find(baseFilter)
-    .select('_id intentScore intentClassification')
-    .lean();
+  // Stream and refresh accessible companies in strictly bounded batches against the
+  // rolling 30-day window before applying intentClassification filtering, sorting, and pagination.
+  const refreshStats = await refreshScopedCompanyIntentScores(baseFilter, {
+    referenceTime,
+    batchSize,
+    beforePersist,
+  });
 
-  if (scopedCompanies.length === 0) {
+  if (refreshStats.matchedCompanies === 0) {
     return {
       items: [],
       pagination: buildPaginationMeta({ page, limit, total: 0 }),
     };
   }
-
-  await refreshCompanyIntentScores(scopedCompanies, { referenceTime });
 
   const finalFilter = { ...baseFilter };
   if (requestedIntentClassification) {

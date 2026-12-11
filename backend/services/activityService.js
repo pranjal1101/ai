@@ -269,7 +269,10 @@ export async function recordActivity(payload = {}, options = {}) {
         'CONFLICT'
       );
     }
-    await recalculateScore(company._id, { referenceTime: new Date() });
+    await recalculateScore(company._id, {
+      referenceTime: new Date(),
+      syncLatest: true,
+    });
     return { activity: existing, duplicate: true };
   }
 
@@ -288,6 +291,7 @@ export async function recordActivity(payload = {}, options = {}) {
     });
     await recalculateScore(company._id, {
       referenceTime: serverTimestamp,
+      syncLatest: true,
     });
     return { activity, duplicate: false };
   } catch (error) {
@@ -302,7 +306,10 @@ export async function recordActivity(payload = {}, options = {}) {
             'CONFLICT'
           );
         }
-        await recalculateScore(company._id, { referenceTime: new Date() });
+        await recalculateScore(company._id, {
+          referenceTime: new Date(),
+          syncLatest: true,
+        });
         return { activity: concurrentExisting, duplicate: true };
       }
     }
