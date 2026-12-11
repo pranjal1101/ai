@@ -664,7 +664,9 @@ The requirements and design decisions needed to start implementation are documen
 - M3: Complete (authentication, authorization and record-level permissions).
 - M4: Complete (Companies, Contacts, Leads and relationship integrity).
 - M5: Complete (website activity tracking and demo ERP integration).
-- M7: Complete (Campaign Management).\n- M8: Complete (Analytics Dashboard).\n- M9–M11: Pending.
+- M7: Complete (Campaign Management).
+- M8: Complete (Analytics Dashboard).
+- M9–M11: Pending.
 - M12: Pending and optional.
 - Application source code: M1–M8 implemented, reviewed and merged; M9 onward pending.
 - Automated tests: M2 backend (29/29), M3 backend (41/41) and frontend (3/3), M4 backend (45/45) and frontend (6/6), M5 backend (50/50), frontend (7/7) and demo ERP (2/2), M6 backend (59/59), frontend (8/8) and demo ERP (2/2), M7–M8 combined backend (63/63), frontend (9/9) and demo ERP (2/2) reported passing.
