@@ -13,7 +13,9 @@ import ContactsPage from '../pages/contacts/ContactsPage';
 import DashboardPage from '../pages/dashboard/DashboardPage';
 import LeadDetailPage from '../pages/leads/LeadDetailPage';
 import LeadsPage from '../pages/leads/LeadsPage';
+import NotificationsPage from '../pages/notifications/NotificationsPage';
 import AccountPage from '../pages/profile/AccountPage';
+import TasksPage from '../pages/tasks/TasksPage';
 import ProtectedRoute from './ProtectedRoute';
 
 const CRM_ALLOWED_ROLES = ['Admin', 'Sales Representative'];
@@ -94,6 +96,26 @@ export default function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
             <LeadDetailPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/tasks"
+        element={
+          <ProtectedRoute
+            allowedRoles={['Admin', 'Sales Manager', 'Sales Representative']}
+          >
+            <TasksPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/notifications"
+        element={
+          <ProtectedRoute>
+            <NotificationsPage />
           </ProtectedRoute>
         }
       />

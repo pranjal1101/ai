@@ -19,6 +19,7 @@ import {
   parseSort,
 } from '../utils/queryOptions.js';
 import { refreshScopedCompanyIntentScores } from './intentScoringService.js';
+import { notifyCampaignTargetReached } from './notificationService.js';
 
 const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
 
@@ -706,6 +707,13 @@ export async function associateCampaignAccounts(
 
     const associatedCompanies = await getCampaignAccounts(user, campaign._id);
     const performance = await calculateCampaignPerformance(campaign);
+
+    if (associatedCompanies.length > 0) {
+      await notifyCampaignTargetReached({
+        campaign,
+        targetedCompaniesCount: associatedCompanies.length,
+      });
+    }
 
     return {
       addedCount: created.length,

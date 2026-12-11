@@ -1,10 +1,12 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { Bell, LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useNotifications } from '../../hooks/useNotifications';
 import { getNavItemsForRole } from '../../utils/roleNav';
 
 export default function AppHeader() {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const { unreadCount } = useNotifications();
   const navigate = useNavigate();
 
   const navItems = getNavItemsForRole(user?.role);
@@ -66,6 +68,14 @@ export default function AppHeader() {
 
           {isAuthenticated && (
             <div className="mp-user-bar">
+              <Link
+                to="/notifications"
+                className="mp-notification-pill"
+                aria-label={`Notifications (${unreadCount} unread)`}
+              >
+                <Bell size={14} aria-hidden="true" />
+                <span>{unreadCount}</span>
+              </Link>
               <span className="mp-env-pill" title={user.email}>
                 {user.name} · {user.role}
               </span>

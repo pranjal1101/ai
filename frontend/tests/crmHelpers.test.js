@@ -4,22 +4,30 @@ import {
   buildCampaignListQuery,
   buildCampaignMatchingQuery,
   buildCompanyListQuery,
+  buildTaskListQuery,
   CAMPAIGN_STATUSES,
   extractApiErrorMessage,
+  extractSocketBaseUrl,
   formatActivityEventLabel,
   formatActivityMetadataSummary,
   formatCurrencyUsd,
   formatIntentWindow,
+  formatNotificationTypeLabel,
   getAvailableLeadTransitions,
   getIntentTone,
   INTENT_CLASSIFICATIONS,
+  isTaskOverdue,
+  NOTIFICATION_TYPES,
   normalizeDashboardAnalytics,
   requiresStatusChangeReason,
+  TASK_STATUSES,
+  upsertDedupedNotification,
   validateCampaignForm,
   validateCompanyForm,
   validateContactForm,
   validateLeadForm,
   validateLeadStatusUpdate,
+  validateTaskForm,
 } from '../src/utils/crmHelpers.js';
 
 describe('Frontend M4 CRM helpers and validators', () => {
@@ -304,5 +312,124 @@ describe('Frontend M4 CRM helpers and validators', () => {
     assert.equal(populated.summary.totalCompanies, 10);
     assert.equal(populated.summary.revenuePipeline, 85000);
     assert.equal(populated.charts.leadsByStatus.length, 1);
+  });
+
+  it('validates task forms, builds task filter queries, and deduplicates notifications safely', () => {
+    assert.deepEqual(TASK_STATUSES, ['Pending', 'In Progress', 'Completed']);
+    assert.deepEqual(NOTIFICATION_TYPES, [
+      'high_intent_company',
+      'lead_assigned',
+      'follow_up_due',
+      'lead_status_changed',
+      'campaign_target_reached',
+    ]);
+
+    const invalidTask = validateTaskForm(
+      {
+        title: '   ',
+        status: 'InvalidStatus',
+        dueDate: 'not-a-date',
+        assignedTo: '',
+      },
+      { requireAssignee: true }
+    );
+    assert.ok(invalidTask.title);
+    assert.ok(invalidTask.status);
+    assert.ok(invalidTask.dueDate);
+    assert.ok(invalidTask.assignedTo);
+
+    assert.deepEqual(
+      validateTaskForm({
+        title: 'Schedule demo call',
+        status: 'Pending',
+        dueDate: '2026-12-20',
+      }),
+      {}
+    );
+
+    assert.deepEqual(
+      buildTaskListQuery({
+        search: ' follow up ',
+        status: 'Pending',
+        assignedTo: 'user123',
+        dueFrom: '2026-12-01',
+        dueTo: '2026-12-31',
+        overdue: true,
+        sortBy: 'dueDate',
+        sortOrder: 'asc',
+        page: 2,
+        limit: 15,
+      }),
+      {
+        page: 2,
+        limit: 15,
+        search: 'follow up',
+        status: 'Pending',
+        assignedTo: 'user123',
+        dueFrom: '2026-12-01',
+        dueTo: '2026-12-31',
+        overdue: 'true',
+        sortBy: 'dueDate',
+        sortOrder: 'asc',
+      }
+    );
+
+    const refNow = new Date('2026-12-11T12:00:00.000Z');
+    assert.equal(
+      isTaskOverdue(
+        { dueDate: '2026-12-10T12:00:00.000Z', status: 'Pending' },
+        refNow
+      ),
+      true
+    );
+    assert.equal(
+      isTaskOverdue(
+        { dueDate: '2026-12-10T12:00:00.000Z', status: 'Completed' },
+        refNow
+      ),
+      false
+    );
+    assert.equal(
+      isTaskOverdue(
+        { dueDate: '2026-12-15T12:00:00.000Z', status: 'Pending' },
+        refNow
+      ),
+      false
+    );
+
+    assert.equal(
+      formatNotificationTypeLabel('high_intent_company'),
+      'High-Intent Company'
+    );
+    assert.equal(
+      extractSocketBaseUrl('http://localhost:5000/api'),
+      'http://localhost:5000'
+    );
+    assert.equal(extractSocketBaseUrl('/api'), undefined);
+
+    const existing = [
+      {
+        _id: 'n1',
+        message: 'Old',
+        isRead: false,
+        createdAt: '2026-12-11T10:00:00.000Z',
+      },
+    ];
+    const deduped = upsertDedupedNotification(existing, {
+      _id: 'n1',
+      message: 'Old',
+      isRead: false,
+      createdAt: '2026-12-11T10:00:00.000Z',
+    });
+    assert.equal(deduped.length, 1);
+
+    const prepended = upsertDedupedNotification(deduped, {
+      _id: 'n2',
+      message: 'Newest alert',
+      isRead: false,
+      createdAt: '2026-12-11T11:00:00.000Z',
+    });
+    assert.equal(prepended.length, 2);
+    assert.equal(prepended[0]._id, 'n2');
   });
 });

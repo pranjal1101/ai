@@ -10,6 +10,7 @@ import {
   INTENT_WINDOW_DAYS,
   MAX_REPEATED_VISIT_BONUSES_PER_VISITOR,
 } from '../utils/crmConstants.js';
+import { notifyHighIntentCompany } from './notificationService.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const INTENT_WINDOW_MS = INTENT_WINDOW_DAYS * MS_PER_DAY;
@@ -313,6 +314,12 @@ export async function recalculateCompanyIntentScore(
     );
 
     if (updated) {
+      if (
+        snapshot.intentClassification !== 'High Intent' &&
+        updated.intentClassification === 'High Intent'
+      ) {
+        await notifyHighIntentCompany({ company: updated });
+      }
       return { company: updated, breakdown };
     }
 

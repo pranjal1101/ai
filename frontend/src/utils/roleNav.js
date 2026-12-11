@@ -27,12 +27,17 @@ export function getNavItemsForRole(role) {
   }
 
   if (SALES_ROLES.includes(role)) {
-    items.push({ to: '/sales', label: 'Sales' });
+    items.push(
+      { to: '/tasks', label: 'Tasks' },
+      { to: '/sales', label: 'Sales' }
+    );
   }
 
   if (MARKETING_ROLES.includes(role)) {
     items.push({ to: '/campaigns', label: 'Campaigns' });
   }
+
+  items.push({ to: '/notifications', label: 'Notifications' });
 
   if (role === 'Admin') {
     items.push({ to: '/admin', label: 'Admin' });

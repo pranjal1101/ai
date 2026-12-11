@@ -21,6 +21,14 @@ const notificationSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    eventKey: {
+      type: String,
+      trim: true,
+      set: (value) =>
+        value === null || (typeof value === 'string' && value.trim() === '')
+          ? undefined
+          : value,
+    },
   },
   {
     timestamps: true,
@@ -30,6 +38,13 @@ const notificationSchema = new mongoose.Schema(
 notificationSchema.index({ userId: 1 });
 notificationSchema.index({ isRead: 1 });
 notificationSchema.index({ createdAt: -1 });
+notificationSchema.index(
+  { userId: 1, eventKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { eventKey: { $type: 'string' } },
+  }
+);
 
 const Notification = mongoose.model('Notification', notificationSchema);
 
