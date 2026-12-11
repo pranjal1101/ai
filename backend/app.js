@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import apiRoutes from './routes/index.js';
+import { csrfProtection } from './middleware/csrfMiddleware.js';
 import { ApiError } from './utils/ApiError.js';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
@@ -40,6 +41,7 @@ app.use(
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(csrfProtection(getAllowedOrigins));
 
 app.use('/api', apiRoutes);
 
