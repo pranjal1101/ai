@@ -1,10 +1,7 @@
 import mongoose from 'mongoose';
+import { INTENT_CLASSIFICATIONS } from '../utils/crmConstants.js';
 
-export const INTENT_CLASSIFICATIONS = [
-  'Low Intent',
-  'Medium Intent',
-  'High Intent',
-];
+export { INTENT_CLASSIFICATIONS };
 
 const companySchema = new mongoose.Schema(
   {

@@ -433,12 +433,12 @@ describe('Phase 5 Website Activity Tracking (M5)', () => {
         assert.ok(ts >= beforeSend - 5000 && ts <= afterSend + 5000);
       }
 
-      // M5 boundary check: Company intentScore remains untouched until M6
+      // Company intentScore and classification recalculate immediately upon accepted events (5+10+20+15+30+10 = 90 -> High Intent)
       const refreshedApex = await Company.findById(apexCompany._id);
-      assert.equal(refreshedApex.intentScore, 0);
-      assert.equal(refreshedApex.intentClassification, 'Low Intent');
+      assert.equal(refreshedApex.intentScore, 90);
+      assert.equal(refreshedApex.intentClassification, 'High Intent');
 
-      // Duplicate idempotency key returns 200 safely without creating a 7th record
+      // Duplicate idempotency key returns 200 safely without creating a 7th record or double-counting score
       const dupRes = await apiRequest(baseUrl, '/api/activities', {
         method: 'POST',
         body: {
@@ -457,6 +457,8 @@ describe('Phase 5 Website Activity Tracking (M5)', () => {
         await Activity.countDocuments({ companyId: apexCompany._id }),
         ACTIVITY_EVENT_TYPES.length
       );
+      const afterDupApex = await Company.findById(apexCompany._id);
+      assert.equal(afterDupApex.intentScore, 90);
 
       // Same idempotencyKey sent with another company's token -> 409 CONFLICT
       const crossCompanyDup = await apiRequest(baseUrl, '/api/activities', {

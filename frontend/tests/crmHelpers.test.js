@@ -1,10 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildCompanyListQuery,
   extractApiErrorMessage,
   formatActivityEventLabel,
   formatActivityMetadataSummary,
+  formatIntentWindow,
   getAvailableLeadTransitions,
+  getIntentTone,
+  INTENT_CLASSIFICATIONS,
   requiresStatusChangeReason,
   validateCompanyForm,
   validateContactForm,
@@ -154,5 +158,47 @@ describe('Frontend M4 CRM helpers and validators', () => {
       }),
       'asset: ERP-Brochure.pdf · plan: Enterprise'
     );
+  });
+
+  it('supports intent classification query building, tones, and scoring window formatting', () => {
+    assert.deepEqual(INTENT_CLASSIFICATIONS, [
+      'Low Intent',
+      'Medium Intent',
+      'High Intent',
+    ]);
+    assert.equal(getIntentTone('Low Intent'), 'low');
+    assert.equal(getIntentTone('Medium Intent'), 'medium');
+    assert.equal(getIntentTone('High Intent'), 'high');
+
+    assert.deepEqual(
+      buildCompanyListQuery({
+        search: '  Apex ',
+        industry: '',
+        location: 'Pune',
+        status: 'Prospect',
+        intentClassification: 'High Intent',
+        sortBy: 'intentScore',
+        sortOrder: 'desc',
+        page: 2,
+        limit: 10,
+      }),
+      {
+        page: 2,
+        limit: 10,
+        sortBy: 'intentScore',
+        sortOrder: 'desc',
+        search: 'Apex',
+        location: 'Pune',
+        status: 'Prospect',
+        intentClassification: 'High Intent',
+      }
+    );
+
+    assert.equal(formatIntentWindow('', ''), 'Rolling 30-day window');
+    const formatted = formatIntentWindow(
+      '2026-11-01T00:00:00.000Z',
+      '2026-12-01T00:00:00.000Z'
+    );
+    assert.ok(formatted.includes('–'));
   });
 });

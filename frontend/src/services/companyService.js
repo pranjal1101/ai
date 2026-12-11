@@ -24,3 +24,13 @@ export async function archiveCompany(id) {
   const response = await api.delete(`/companies/${id}`);
   return response.data;
 }
+
+export async function fetchCompanyIntentBreakdown(id) {
+  const response = await api.get(`/companies/${id}/intent-score`);
+  return response.data;
+}
+
+export async function recalculateCompanyIntent(id) {
+  const response = await api.post(`/companies/${id}/intent-score/recalculate`);
+  return response.data;
+}

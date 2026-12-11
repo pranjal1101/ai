@@ -14,6 +14,7 @@ import {
   canAccessCompany,
   getAssignedCompanyIds,
 } from '../utils/authorizationPolicies.js';
+import { recalculateCompanyIntentScore } from './intentScoringService.js';
 import { ACTIVITY_EVENT_TYPES } from '../utils/crmConstants.js';
 import {
   buildPaginationMeta,
@@ -176,7 +177,16 @@ export async function issueDemoCompanySessionToken(payload = {}) {
 /**
  * Validate token, payload, and idempotency key, then persist an accepted website activity.
  */
-export async function recordActivity(payload = {}) {
+export async function recordActivity(payload = {}, options = {}) {
+  const recalculateScore =
+    typeof options.recalculateScore === 'function'
+      ? options.recalculateScore
+      : recalculateCompanyIntentScore;
+  const createActivity =
+    typeof options.createActivity === 'function'
+      ? options.createActivity
+      : (doc) => Activity.create(doc);
+
   if (Object.prototype.hasOwnProperty.call(payload, 'companyId')) {
     throw new ApiError(
       400,
@@ -259,13 +269,17 @@ export async function recordActivity(payload = {}) {
         'CONFLICT'
       );
     }
+    await recalculateScore(company._id, {
+      referenceTime: new Date(),
+      syncLatest: true,
+    });
     return { activity: existing, duplicate: true };
   }
 
   const serverTimestamp = new Date();
 
   try {
-    const activity = await Activity.create({
+    const activity = await createActivity({
       companyId: company._id,
       visitorId,
       sessionId,
@@ -274,6 +288,10 @@ export async function recordActivity(payload = {}) {
       eventMetadata: cleanMetadata,
       timestamp: serverTimestamp,
       idempotencyKey,
+    });
+    await recalculateScore(company._id, {
+      referenceTime: serverTimestamp,
+      syncLatest: true,
     });
     return { activity, duplicate: false };
   } catch (error) {
@@ -288,6 +306,10 @@ export async function recordActivity(payload = {}) {
             'CONFLICT'
           );
         }
+        await recalculateScore(company._id, {
+          referenceTime: new Date(),
+          syncLatest: true,
+        });
         return { activity: concurrentExisting, duplicate: true };
       }
     }

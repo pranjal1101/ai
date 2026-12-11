@@ -4,13 +4,17 @@ import {
   canAccessCompany,
   getAssignedCompanyIds,
 } from '../utils/authorizationPolicies.js';
-import { COMPANY_STATUSES } from '../utils/crmConstants.js';
+import { COMPANY_STATUSES, INTENT_CLASSIFICATIONS } from '../utils/crmConstants.js';
 import {
   buildPaginationMeta,
   escapeRegex,
   parsePagination,
   parseSort,
 } from '../utils/queryOptions.js';
+import {
+  getAuthorizedCompanyIntentBreakdown,
+  refreshScopedCompanyIntentScores,
+} from './intentScoringService.js';
 
 const ALLOWED_SORT_FIELDS = [
   'name',
@@ -104,19 +108,38 @@ export async function createCompany(payload) {
   return company;
 }
 
-export async function listCompanies(user, query = {}) {
+export async function listCompanies(
+  user,
+  query = {},
+  { referenceTime = new Date(), batchSize, beforePersist } = {}
+) {
   const { page, limit, skip } = parsePagination(query);
   const sort = parseSort(query, ALLOWED_SORT_FIELDS, { createdAt: -1 });
 
-  const filter = {};
+  let requestedIntentClassification = '';
+  if (
+    typeof query.intentClassification === 'string' &&
+    query.intentClassification.trim()
+  ) {
+    requestedIntentClassification = query.intentClassification.trim();
+    if (!INTENT_CLASSIFICATIONS.includes(requestedIntentClassification)) {
+      throw new ApiError(
+        400,
+        `intentClassification filter must be one of: ${INTENT_CLASSIFICATIONS.join(', ')}`,
+        'VALIDATION_ERROR'
+      );
+    }
+  }
+
+  const baseFilter = {};
   if (typeof query.search === 'string' && query.search.trim()) {
-    filter.name = new RegExp(escapeRegex(query.search.trim()), 'i');
+    baseFilter.name = new RegExp(escapeRegex(query.search.trim()), 'i');
   }
   if (typeof query.industry === 'string' && query.industry.trim()) {
-    filter.industry = new RegExp(escapeRegex(query.industry.trim()), 'i');
+    baseFilter.industry = new RegExp(escapeRegex(query.industry.trim()), 'i');
   }
   if (typeof query.location === 'string' && query.location.trim()) {
-    filter.location = new RegExp(escapeRegex(query.location.trim()), 'i');
+    baseFilter.location = new RegExp(escapeRegex(query.location.trim()), 'i');
   }
   if (typeof query.status === 'string' && query.status.trim()) {
     const status = query.status.trim();
@@ -127,12 +150,18 @@ export async function listCompanies(user, query = {}) {
         'VALIDATION_ERROR'
       );
     }
-    filter.status = status;
+    baseFilter.status = status;
   }
 
   if (user.role === 'Sales Representative') {
     const assignedIds = await getAssignedCompanyIds(user.id);
-    filter._id = { $in: assignedIds };
+    if (assignedIds.length === 0) {
+      return {
+        items: [],
+        pagination: buildPaginationMeta({ page, limit, total: 0 }),
+      };
+    }
+    baseFilter._id = { $in: assignedIds };
   } else if (user.role !== 'Admin') {
     // Sales Manager and Marketing Manager fail closed until team/campaign account scopes exist
     return {
@@ -141,9 +170,29 @@ export async function listCompanies(user, query = {}) {
     };
   }
 
+  // Stream and refresh accessible companies in strictly bounded batches against the
+  // rolling 30-day window before applying intentClassification filtering, sorting, and pagination.
+  const refreshStats = await refreshScopedCompanyIntentScores(baseFilter, {
+    referenceTime,
+    batchSize,
+    beforePersist,
+  });
+
+  if (refreshStats.matchedCompanies === 0) {
+    return {
+      items: [],
+      pagination: buildPaginationMeta({ page, limit, total: 0 }),
+    };
+  }
+
+  const finalFilter = { ...baseFilter };
+  if (requestedIntentClassification) {
+    finalFilter.intentClassification = requestedIntentClassification;
+  }
+
   const [items, total] = await Promise.all([
-    Company.find(filter).sort(sort).skip(skip).limit(limit),
-    Company.countDocuments(filter),
+    Company.find(finalFilter).sort(sort).skip(skip).limit(limit),
+    Company.countDocuments(finalFilter),
   ]);
 
   return {
@@ -168,6 +217,10 @@ export async function getCompanyById(user, companyId) {
   }
 
   return company;
+}
+
+export async function getCompanyDetailWithIntent(user, companyId) {
+  return getAuthorizedCompanyIntentBreakdown(user, companyId);
 }
 
 export async function updateCompany(user, companyId, payload) {
