@@ -36,6 +36,7 @@ const EDITABLE_COMPANY_FIELDS = [
 const PROTECTED_COMPANY_FIELDS = [
   '_id',
   'id',
+  'demoKey',
   'intentScore',
   'intentClassification',
   'createdAt',

@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   extractApiErrorMessage,
+  formatActivityEventLabel,
+  formatActivityMetadataSummary,
   getAvailableLeadTransitions,
   requiresStatusChangeReason,
   validateCompanyForm,
@@ -128,5 +130,29 @@ describe('Frontend M4 CRM helpers and validators', () => {
       'Conflict'
     );
     assert.equal(extractApiErrorMessage({}, 'Fallback'), 'Fallback');
+  });
+
+  it('formats website activity labels and metadata summaries cleanly', () => {
+    assert.equal(
+      formatActivityEventLabel('pricing_page_visit'),
+      'Pricing Page Visit'
+    );
+    assert.equal(
+      formatActivityEventLabel('contact_form_submission'),
+      'Contact Form Submission'
+    );
+    assert.equal(formatActivityEventLabel('custom_event'), 'custom_event');
+    assert.equal(formatActivityEventLabel(''), 'Unknown Activity');
+
+    assert.equal(formatActivityMetadataSummary(null), '—');
+    assert.equal(formatActivityMetadataSummary({}), '—');
+    assert.equal(
+      formatActivityMetadataSummary({
+        asset: 'ERP-Brochure.pdf',
+        plan: 'Enterprise',
+        ignored: '',
+      }),
+      'asset: ERP-Brochure.pdf · plan: Enterprise'
+    );
   });
 });

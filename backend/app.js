@@ -21,13 +21,31 @@ export function getAllowedOrigins() {
   return process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173'];
 }
 
+export function getCorsAllowedOrigins() {
+  const origins = new Set(getAllowedOrigins());
+  const rawDemoOrigins = process.env.DEMO_SITE_URL;
+
+  if (rawDemoOrigins !== undefined) {
+    for (const origin of rawDemoOrigins
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)) {
+      origins.add(origin);
+    }
+  } else if (process.env.NODE_ENV !== 'production') {
+    origins.add('http://localhost:5174');
+  }
+
+  return Array.from(origins);
+}
+
 app.use(
   cors({
     origin(origin, callback) {
       if (!origin) {
         return callback(null, true);
       }
-      const allowedOrigins = getAllowedOrigins();
+      const allowedOrigins = getCorsAllowedOrigins();
       if (allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
