@@ -4,8 +4,16 @@ import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import RoleAccessPage from '../pages/auth/RoleAccessPage';
 import UnauthorizedPage from '../pages/auth/UnauthorizedPage';
+import CompaniesPage from '../pages/companies/CompaniesPage';
+import CompanyDetailPage from '../pages/companies/CompanyDetailPage';
+import ContactDetailPage from '../pages/contacts/ContactDetailPage';
+import ContactsPage from '../pages/contacts/ContactsPage';
+import LeadDetailPage from '../pages/leads/LeadDetailPage';
+import LeadsPage from '../pages/leads/LeadsPage';
 import AccountPage from '../pages/profile/AccountPage';
 import ProtectedRoute from './ProtectedRoute';
+
+const CRM_ALLOWED_ROLES = ['Admin', 'Sales Representative'];
 
 export default function AppRoutes() {
   return (
@@ -25,6 +33,60 @@ export default function AppRoutes() {
       />
 
       <Route
+        path="/companies"
+        element={
+          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
+            <CompaniesPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/companies/:id"
+        element={
+          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
+            <CompanyDetailPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/contacts"
+        element={
+          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
+            <ContactsPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/contacts/:id"
+        element={
+          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
+            <ContactDetailPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/leads"
+        element={
+          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
+            <LeadsPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/leads/:id"
+        element={
+          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
+            <LeadDetailPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
         path="/sales"
         element={
           <ProtectedRoute
@@ -32,7 +94,7 @@ export default function AppRoutes() {
           >
             <RoleAccessPage
               title="Sales Access"
-              description="Role-protected sales workspace entry point. CRM modules (Companies, Contacts, Leads) will be implemented in M4."
+              description="Role-protected sales workspace entry point. Team analytics and manager assignments will expand in later milestones."
               allowedRoles={['Admin', 'Sales Manager', 'Sales Representative']}
             />
           </ProtectedRoute>
@@ -58,7 +120,7 @@ export default function AppRoutes() {
           <ProtectedRoute allowedRoles={['Admin']}>
             <RoleAccessPage
               title="Administration Access"
-              description="Administrator-only entry point. User administration screens will be implemented in M4."
+              description="Administrator-only entry point. User administration screens will be implemented in later modules."
               allowedRoles={['Admin']}
             />
           </ProtectedRoute>

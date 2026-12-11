@@ -14,7 +14,7 @@ describe('Frontend role navigation and auth validation helpers', () => {
     );
     assert.deepEqual(
       getNavItemsForRole('Sales Representative').map((i) => i.to),
-      ['/', '/account', '/sales']
+      ['/', '/account', '/companies', '/contacts', '/leads', '/sales']
     );
     assert.deepEqual(
       getNavItemsForRole('Sales Manager').map((i) => i.to),
@@ -26,7 +26,7 @@ describe('Frontend role navigation and auth validation helpers', () => {
     );
     assert.deepEqual(
       getNavItemsForRole('Admin').map((i) => i.to),
-      ['/', '/account', '/sales', '/marketing', '/admin']
+      ['/', '/account', '/companies', '/contacts', '/leads', '/sales', '/marketing', '/admin']
     );
   });
 
