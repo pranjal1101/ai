@@ -49,3 +49,15 @@ export const INTENT_WINDOW_DAYS = 30;
 export const MAX_REPEATED_VISIT_BONUSES_PER_VISITOR = 3;
 
 export const CAMPAIGN_STATUSES = ['Draft', 'Active', 'Paused', 'Completed'];
+
+export const TASK_STATUSES = ['Pending', 'In Progress', 'Completed'];
+
+export const NOTIFICATION_TYPES = [
+  'high_intent_company',
+  'lead_assigned',
+  'follow_up_due',
+  'lead_status_changed',
+  'campaign_target_reached',
+];
+
+export const TASK_FOLLOWUP_WINDOW_HOURS = 48;

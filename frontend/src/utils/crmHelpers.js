@@ -373,3 +373,137 @@ export function normalizeDashboardAnalytics(data = {}) {
     },
   };
 }
+
+export const TASK_STATUSES = ['Pending', 'In Progress', 'Completed'];
+
+export const NOTIFICATION_TYPES = [
+  'high_intent_company',
+  'lead_assigned',
+  'follow_up_due',
+  'lead_status_changed',
+  'campaign_target_reached',
+];
+
+const NOTIFICATION_TYPE_LABELS = {
+  high_intent_company: 'High-Intent Company',
+  lead_assigned: 'Lead Assigned',
+  follow_up_due: 'Follow-Up Due',
+  lead_status_changed: 'Lead Status Changed',
+  campaign_target_reached: 'Campaign Target Reached',
+};
+
+export function formatNotificationTypeLabel(type) {
+  return NOTIFICATION_TYPE_LABELS[type] || type || 'Notification';
+}
+
+export function isTaskOverdue(task, referenceTime = new Date()) {
+  if (!task || !task.dueDate || task.status === 'Completed') {
+    return false;
+  }
+  const dueMs = new Date(task.dueDate).getTime();
+  if (Number.isNaN(dueMs)) {
+    return false;
+  }
+  return dueMs < referenceTime.getTime();
+}
+
+export function validateTaskForm(values = {}, { requireAssignee = false } = {}) {
+  const errors = {};
+  if (!values.title || !String(values.title).trim()) {
+    errors.title = 'Task title is required.';
+  } else if (String(values.title).trim().length > 200) {
+    errors.title = 'Task title cannot exceed 200 characters.';
+  }
+  if (values.description && String(values.description).length > 2000) {
+    errors.description = 'Description cannot exceed 2000 characters.';
+  }
+  if (values.status && !TASK_STATUSES.includes(values.status)) {
+    errors.status = 'Invalid task status selected.';
+  }
+  if (values.dueDate) {
+    const parsed = new Date(values.dueDate);
+    if (Number.isNaN(parsed.getTime())) {
+      errors.dueDate = 'Please enter a valid due date.';
+    }
+  }
+  if (requireAssignee && (!values.assignedTo || !String(values.assignedTo).trim())) {
+    errors.assignedTo = 'Please select an assignee.';
+  }
+  return errors;
+}
+
+export function buildTaskListQuery(filters = {}) {
+  const params = {};
+  if (filters.page) {
+    params.page = filters.page;
+  }
+  if (filters.limit) {
+    params.limit = filters.limit;
+  }
+  if (filters.search && filters.search.trim()) {
+    params.search = filters.search.trim();
+  }
+  if (filters.status) {
+    params.status = filters.status;
+  }
+  if (filters.assignedTo) {
+    params.assignedTo = filters.assignedTo;
+  }
+  if (filters.companyId) {
+    params.companyId = filters.companyId;
+  }
+  if (filters.leadId) {
+    params.leadId = filters.leadId;
+  }
+  if (filters.dueFrom) {
+    params.dueFrom = filters.dueFrom;
+  }
+  if (filters.dueTo) {
+    params.dueTo = filters.dueTo;
+  }
+  if (filters.overdue === true || filters.overdue === 'true') {
+    params.overdue = 'true';
+  }
+  if (filters.sortBy) {
+    params.sortBy = filters.sortBy;
+  }
+  if (filters.sortOrder) {
+    params.sortOrder = filters.sortOrder;
+  }
+  return params;
+}
+
+export function upsertDedupedNotification(list = [], incoming) {
+  if (!incoming || !incoming._id) {
+    return Array.isArray(list) ? list : [];
+  }
+  const incomingId = String(incoming._id);
+  const existing = Array.isArray(list) ? list : [];
+  const next = existing.filter((item) => String(item?._id) !== incomingId);
+  return [incoming, ...next].sort((a, b) => {
+    const aMs = new Date(a?.createdAt || 0).getTime();
+    const bMs = new Date(b?.createdAt || 0).getTime();
+    return bMs - aMs;
+  });
+}
+
+export function extractUserId(user) {
+  if (!user) {
+    return null;
+  }
+  const raw = user.id || user._id;
+  return raw ? String(raw) : null;
+}
+
+export function extractSocketBaseUrl(apiBaseUrl = '') {
+  const raw = String(apiBaseUrl || '').trim();
+  if (!raw || raw.startsWith('/')) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(raw);
+    return parsed.origin;
+  } catch {
+    return undefined;
+  }
+}

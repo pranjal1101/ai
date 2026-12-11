@@ -14,6 +14,10 @@ import {
   LEAD_TRANSITIONS,
 } from '../utils/crmConstants.js';
 import {
+  notifyLeadAssigned,
+  notifyLeadStatusChanged,
+} from './notificationService.js';
+import {
   buildPaginationMeta,
   escapeRegex,
   parsePagination,
@@ -173,6 +177,13 @@ export async function createLead(user, payload) {
   });
 
   await populateLead(lead);
+  if (assignedTo && String(assignedTo) !== String(user.id)) {
+    await notifyLeadAssigned({
+      lead,
+      assigneeId: assignedTo,
+      assignmentVersion: 'create',
+    });
+  }
   return lead;
 }
 
@@ -375,10 +386,21 @@ export async function assignLead(user, leadId, assigneeId) {
     throw new ApiError(404, 'Lead not found', 'NOT_FOUND');
   }
 
+  const previousAssignedTo = lead.assignedTo ? String(lead.assignedTo) : '';
   const assignee = await validateSalesRepAssignee(assigneeId);
   lead.assignedTo = assignee._id;
   await lead.save();
   await populateLead(lead);
+
+  if (previousAssignedTo !== String(assignee._id)) {
+    await notifyLeadAssigned({
+      lead,
+      assigneeId: assignee._id,
+      assignmentVersion: lead.updatedAt
+        ? new Date(lead.updatedAt).getTime()
+        : Date.now(),
+    });
+  }
   return lead;
 }
 
@@ -469,6 +491,14 @@ export async function updateLeadStatus(user, leadId, { status: targetStatus, rea
 
   await lead.save();
   await populateLead(lead);
+
+  await notifyLeadStatusChanged({
+    lead,
+    previousStatus,
+    newStatus: targetStatus,
+    actor: user,
+  });
+
   return lead;
 }
 

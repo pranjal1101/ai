@@ -12,7 +12,11 @@ import Company from '../models/Company.js';
 import Contact from '../models/Contact.js';
 import Lead from '../models/Lead.js';
 import User from '../models/User.js';
-import { associateCampaignAccounts } from '../services/campaignService.js';
+import {
+  associateCampaignAccounts,
+  calculateCampaignPerformance,
+  calculateCampaignPerformanceList,
+} from '../services/campaignService.js';
 import { resolveSuiteTestUri, safeClearCollections } from './helpers/testDb.js';
 
 const PHASE7_MODELS = [
@@ -635,5 +639,107 @@ describe('Phase 7 Campaign Management (M7)', () => {
       adminRemove.body.data.performance.totalTargetedCompanies,
       1
     );
+  });
+
+  it('computes batched calculateCampaignPerformanceList metrics identically to single-campaign calculation across mixed windows', async () => {
+    const [co1, co2] = await Company.create([
+      { name: 'Batch Co One', status: 'Prospect', industry: 'Retail' },
+      { name: 'Batch Co Two', status: 'Customer', industry: 'Retail' },
+    ]);
+    await Contact.create([
+      {
+        firstName: 'Sam',
+        lastName: 'Lee',
+        email: 'sam.batch1@example.com',
+        companyId: co1._id,
+      },
+      {
+        firstName: 'Mia',
+        lastName: 'Chen',
+        email: 'mia.batch2@example.com',
+        companyId: co2._id,
+      },
+    ]);
+
+    const oldDate = new Date('2026-01-10T10:00:00.000Z');
+    const recentDate = new Date('2026-12-01T10:00:00.000Z');
+
+    await Activity.create([
+      {
+        companyId: co1._id,
+        visitorId: 'bv1',
+        sessionId: 'bs1',
+        eventType: 'contact_form_submission',
+        page: '/contact',
+        timestamp: oldDate,
+        idempotencyKey: 'batch-perf-1',
+      },
+      {
+        companyId: co2._id,
+        visitorId: 'bv2',
+        sessionId: 'bs2',
+        eventType: 'contact_form_submission',
+        page: '/contact',
+        timestamp: recentDate,
+        idempotencyKey: 'batch-perf-2',
+      },
+    ]);
+
+    await Lead.create([
+      {
+        title: 'Early Deal',
+        companyId: co1._id,
+        status: 'Converted',
+        estimatedValue: 30000,
+        createdAt: oldDate,
+      },
+      {
+        title: 'Recent Open Deal',
+        companyId: co2._id,
+        status: 'Proposal',
+        estimatedValue: 45000,
+        createdAt: recentDate,
+      },
+    ]);
+
+    const [campUnwindowed, campWindowed, campEmpty] = await Campaign.create([
+      {
+        name: 'Unwindowed Campaign',
+        status: 'Active',
+        createdBy: mktA._id,
+      },
+      {
+        name: 'December Windowed Campaign',
+        status: 'Active',
+        startDate: new Date('2026-11-15T00:00:00.000Z'),
+        endDate: new Date('2026-12-31T23:59:59.999Z'),
+        createdBy: mktA._id,
+      },
+      {
+        name: 'Empty Audience Campaign',
+        status: 'Draft',
+        createdBy: mktA._id,
+      },
+    ]);
+
+    await CampaignAccount.create([
+      { campaignId: campUnwindowed._id, companyId: co1._id },
+      { campaignId: campUnwindowed._id, companyId: co2._id },
+      { campaignId: campWindowed._id, companyId: co1._id },
+      { campaignId: campWindowed._id, companyId: co2._id },
+    ]);
+
+    const campaigns = [campUnwindowed, campWindowed, campEmpty];
+    const [batchedResults, singleResults] = await Promise.all([
+      calculateCampaignPerformanceList(campaigns),
+      Promise.all(campaigns.map((c) => calculateCampaignPerformance(c))),
+    ]);
+
+    assert.deepEqual(batchedResults, singleResults);
+    assert.equal(batchedResults[0].totalLeads, 2);
+    assert.equal(batchedResults[0].openRevenuePipeline, 45000);
+    assert.equal(batchedResults[1].totalLeads, 1);
+    assert.equal(batchedResults[1].enquiriesCount, 1);
+    assert.equal(batchedResults[2].totalTargetedCompanies, 0);
   });
 });

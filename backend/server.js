@@ -3,7 +3,11 @@ import http from 'node:http';
 import app, { getAllowedOrigins } from './app.js';
 import { validateAuthEnv } from './config/auth.js';
 import { connectDB, disconnectDB } from './config/db.js';
-import { initializeSocket } from './config/socket.js';
+import { initializeSocket, setSocketServer } from './config/socket.js';
+import {
+  startFollowUpScheduler,
+  stopFollowUpScheduler,
+} from './services/followUpScheduler.js';
 
 const PORT = Number(process.env.PORT) || 5000;
 
@@ -19,8 +23,10 @@ async function shutdown(signal) {
   console.log(`${signal} received. Shutting down gracefully...`);
 
   try {
+    await stopFollowUpScheduler();
     if (io) {
       await new Promise((resolve) => io.close(() => resolve()));
+      setSocketServer(null);
     }
     if (server && server.listening) {
       await new Promise((resolve) => server.close(() => resolve()));
@@ -49,6 +55,7 @@ async function startServer() {
       console.log(
         `MarketPulse backend listening on port ${PORT} (${process.env.NODE_ENV || 'development'})`
       );
+      startFollowUpScheduler();
     });
   } catch (error) {
     console.error(`Backend startup failed: ${error.message}`);

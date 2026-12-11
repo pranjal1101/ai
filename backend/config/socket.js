@@ -5,6 +5,31 @@ import { sanitizeUser } from '../services/authService.js';
 import { parseCookies } from '../utils/cookies.js';
 import { verifyAuthToken } from '../utils/generateToken.js';
 
+let activeIoServer = null;
+
+export function getUserNotificationRoom(userId) {
+  return `user:${String(userId)}`;
+}
+
+export function setSocketServer(io) {
+  activeIoServer = io || null;
+}
+
+export function getSocketServer() {
+  return activeIoServer;
+}
+
+/**
+ * Emit an event exclusively to a single authenticated user's server-assigned room.
+ */
+export function emitToUser(userId, eventName, payload, ioInstance = activeIoServer) {
+  if (!ioInstance || !userId || !eventName) {
+    return false;
+  }
+  ioInstance.to(getUserNotificationRoom(userId)).emit(eventName, payload);
+  return true;
+}
+
 /**
  * Socket.IO handshake authentication middleware.
  * Rejects unauthenticated connections and attaches safe user data on valid JWT.
@@ -36,9 +61,22 @@ export async function authenticateSocket(socket, next) {
 }
 
 /**
- * Initialize Socket.IO on the HTTP server with environment-driven CORS and
- * minimal handshake authentication so unauthenticated connections are rejected.
- * Real-time notification events and rooms will be added in M9.
+ * Reject any client attempt to manually join/subscribe to arbitrary rooms.
+ */
+function handleUnauthorizedSubscription(socket, ack) {
+  const errorPayload = {
+    code: 'FORBIDDEN',
+    message: 'Arbitrary room subscriptions are not permitted',
+  };
+  if (typeof ack === 'function') {
+    ack(errorPayload);
+  }
+  socket.emit('notification:error', errorPayload);
+}
+
+/**
+ * Initialize Socket.IO on the HTTP server with environment-driven CORS,
+ * handshake authentication, and server-controlled per-user notification rooms.
  */
 export function initializeSocket(httpServer, allowedOrigins = []) {
   const io = new Server(httpServer, {
@@ -51,5 +89,24 @@ export function initializeSocket(httpServer, allowedOrigins = []) {
 
   io.use(authenticateSocket);
 
+  io.on('connection', (socket) => {
+    const authenticatedUserId = socket.data?.user?.id;
+    if (!authenticatedUserId) {
+      socket.disconnect(true);
+      return;
+    }
+
+    socket.join(getUserNotificationRoom(authenticatedUserId));
+
+    socket.on('join', (_room, ack) => handleUnauthorizedSubscription(socket, ack));
+    socket.on('subscribe', (_room, ack) =>
+      handleUnauthorizedSubscription(socket, ack)
+    );
+    socket.on('room:join', (_room, ack) =>
+      handleUnauthorizedSubscription(socket, ack)
+    );
+  });
+
+  setSocketServer(io);
   return io;
 }
