@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+import Campaign from '../models/Campaign.js';
 import Lead from '../models/Lead.js';
 import Task from '../models/Task.js';
 
@@ -6,6 +8,16 @@ function isSameId(left, right) {
     return false;
   }
   return String(left) === String(right);
+}
+
+function extractRefId(refValue) {
+  if (!refValue) {
+    return null;
+  }
+  if (typeof refValue === 'object' && refValue._id) {
+    return refValue._id;
+  }
+  return refValue.id || refValue;
 }
 
 function hasIdInSet(idSet, targetId) {
@@ -95,8 +107,8 @@ export async function canAccessCompany(
     return true;
   }
 
-  const companyId = company._id || company.id;
-  if (!companyId) {
+  const companyId = extractRefId(company);
+  if (!companyId || !mongoose.isValidObjectId(companyId)) {
     return false;
   }
 
@@ -113,6 +125,39 @@ export async function canAccessCompany(
   }
 
   return false;
+}
+
+async function canAccessCompanyLinkedRecord(user, record, options = {}) {
+  if (!user || !record) {
+    return false;
+  }
+
+  if (user.role === 'Admin') {
+    return true;
+  }
+
+  const companyId = extractRefId(record.companyId);
+  if (!companyId || !mongoose.isValidObjectId(companyId)) {
+    return false;
+  }
+
+  return canAccessCompany(user, { _id: companyId }, options);
+}
+
+/**
+ * Contact access policy:
+ * Follows the associated Company access policy.
+ */
+export function canAccessContact(user, contact, options = {}) {
+  return canAccessCompanyLinkedRecord(user, contact, options);
+}
+
+/**
+ * Activity access policy:
+ * Follows the associated Company access policy.
+ */
+export function canAccessActivity(user, activity, options = {}) {
+  return canAccessCompanyLinkedRecord(user, activity, options);
 }
 
 /**
@@ -138,6 +183,51 @@ export function canAccessCampaign(user, campaign, { permittedCampaignIds } = {})
   }
 
   return false;
+}
+
+/**
+ * CampaignAccount access policy:
+ * - Admin: full access
+ * - Non-admin roles: requires access to both the associated Campaign and Company
+ */
+export async function canAccessCampaignAccount(
+  user,
+  campaignAccount,
+  options = {}
+) {
+  if (!user || !campaignAccount) {
+    return false;
+  }
+
+  if (user.role === 'Admin') {
+    return true;
+  }
+
+  const rawCampaign = options.campaign || campaignAccount.campaignId;
+  const campaignId = extractRefId(rawCampaign);
+  const companyId = extractRefId(options.company || campaignAccount.companyId);
+
+  if (
+    !campaignId ||
+    !companyId ||
+    !mongoose.isValidObjectId(campaignId) ||
+    !mongoose.isValidObjectId(companyId)
+  ) {
+    return false;
+  }
+
+  const campaignDoc =
+    rawCampaign &&
+    typeof rawCampaign === 'object' &&
+    rawCampaign.createdBy !== undefined
+      ? rawCampaign
+      : await Campaign.findById(campaignId).select('_id createdBy');
+
+  if (!campaignDoc || !canAccessCampaign(user, campaignDoc, options)) {
+    return false;
+  }
+
+  return canAccessCompany(user, { _id: companyId }, options);
 }
 
 /**

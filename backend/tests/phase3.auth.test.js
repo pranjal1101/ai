@@ -11,15 +11,21 @@ import { authenticateSocket, initializeSocket } from '../config/socket.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 import { errorHandler, notFoundHandler } from '../middleware/errorMiddleware.js';
 import { authorizeRecord, authorizeRoles } from '../middleware/roleMiddleware.js';
+import Activity from '../models/Activity.js';
 import Campaign from '../models/Campaign.js';
+import CampaignAccount from '../models/CampaignAccount.js';
 import Company from '../models/Company.js';
+import Contact from '../models/Contact.js';
 import Lead from '../models/Lead.js';
 import Notification from '../models/Notification.js';
 import Task from '../models/Task.js';
 import User from '../models/User.js';
 import {
+  canAccessActivity,
   canAccessCampaign,
+  canAccessCampaignAccount,
   canAccessCompany,
+  canAccessContact,
   canAccessLead,
   canAccessNotification,
   canAccessTask,
@@ -31,7 +37,17 @@ import {
   safeClearCollections,
 } from './helpers/testDb.js';
 
-const PHASE3_MODELS = [User, Company, Lead, Task, Campaign, Notification];
+const PHASE3_MODELS = [
+  User,
+  Company,
+  Contact,
+  Lead,
+  Activity,
+  Campaign,
+  CampaignAccount,
+  Task,
+  Notification,
+];
 const TEST_MONGODB_URI = resolveSuiteTestUri('phase3');
 const TEST_JWT_SECRET = 'phase3_test_jwt_secret_at_least_32_characters_long';
 const TEST_BOOTSTRAP_TOKEN = 'phase3_test_bootstrap_secret_token';
@@ -122,6 +138,39 @@ function createRecordPolicyTestApp() {
       const campaign = await Campaign.findById(req.params.id);
       if (!campaign) return false;
       return canAccessCampaign(req.user, campaign);
+    }),
+    (req, res) => res.json({ success: true, data: { id: req.params.id } })
+  );
+
+  testApp.get(
+    '/test/records/contacts/:id',
+    authenticate,
+    authorizeRecord(async (req) => {
+      const contact = await Contact.findById(req.params.id);
+      if (!contact) return false;
+      return canAccessContact(req.user, contact);
+    }),
+    (req, res) => res.json({ success: true, data: { id: req.params.id } })
+  );
+
+  testApp.get(
+    '/test/records/activities/:id',
+    authenticate,
+    authorizeRecord(async (req) => {
+      const activity = await Activity.findById(req.params.id);
+      if (!activity) return false;
+      return canAccessActivity(req.user, activity);
+    }),
+    (req, res) => res.json({ success: true, data: { id: req.params.id } })
+  );
+
+  testApp.get(
+    '/test/records/campaign-accounts/:id',
+    authenticate,
+    authorizeRecord(async (req) => {
+      const ca = await CampaignAccount.findById(req.params.id);
+      if (!ca) return false;
+      return canAccessCampaignAccount(req.user, ca);
     }),
     (req, res) => res.json({ success: true, data: { id: req.params.id } })
   );
@@ -788,6 +837,292 @@ describe('Phase 3 Authentication and Authorization', () => {
       assert.equal(
         canAccessUserRecord({ id: String(adminUser._id), role: 'Admin' }, repB._id),
         true
+      );
+    });
+
+    it('enforces Contact, Activity, and CampaignAccount record-level policies and fails closed on missing/invalid refs', async () => {
+      const [adminUser, mgrUser, repA, mktA, mktB] = await Promise.all([
+        User.create({
+          name: 'Admin CA',
+          email: 'ca-admin@example.com',
+          password: 'h',
+          role: 'Admin',
+        }),
+        User.create({
+          name: 'Sales Mgr CA',
+          email: 'ca-mgr@example.com',
+          password: 'h',
+          role: 'Sales Manager',
+        }),
+        User.create({
+          name: 'Rep A CA',
+          email: 'ca-repa@example.com',
+          password: 'h',
+          role: 'Sales Representative',
+        }),
+        User.create({
+          name: 'Mkt A',
+          email: 'ca-mkta@example.com',
+          password: 'h',
+          role: 'Marketing Manager',
+        }),
+        User.create({
+          name: 'Mkt B',
+          email: 'ca-mktb@example.com',
+          password: 'h',
+          role: 'Marketing Manager',
+        }),
+      ]);
+
+      const [companyA, companyB] = await Promise.all([
+        Company.create({ name: 'Authorized Co' }),
+        Company.create({ name: 'Unauthorized Co' }),
+      ]);
+
+      await Lead.create({
+        title: 'Rep A Lead on Company A',
+        companyId: companyA._id,
+        assignedTo: repA._id,
+      });
+
+      const [contactA, contactB] = await Promise.all([
+        Contact.create({
+          firstName: 'Ava',
+          lastName: 'Rao',
+          email: 'ava@companya.test',
+          companyId: companyA._id,
+        }),
+        Contact.create({
+          firstName: 'Ben',
+          lastName: 'Das',
+          email: 'ben@companyb.test',
+          companyId: companyB._id,
+        }),
+      ]);
+
+      const [activityA, activityB] = await Promise.all([
+        Activity.create({
+          companyId: companyA._id,
+          visitorId: 'vis-a',
+          eventType: 'pricing_page_visit',
+        }),
+        Activity.create({
+          companyId: companyB._id,
+          visitorId: 'vis-b',
+          eventType: 'homepage_visit',
+        }),
+      ]);
+
+      const [campaignA, campaignB] = await Promise.all([
+        Campaign.create({ name: 'Mkt A Campaign', createdBy: mktA._id }),
+        Campaign.create({ name: 'Mkt B Campaign', createdBy: mktB._id }),
+      ]);
+
+      const campaignAccountAB = await CampaignAccount.create({
+        campaignId: campaignA._id,
+        companyId: companyA._id,
+      });
+
+      const signFor = (u) =>
+        `${AUTH_COOKIE_NAME}=${jwt.sign(
+          { sub: String(u._id), role: u.role },
+          TEST_JWT_SECRET,
+          { expiresIn: '1h', issuer: 'marketpulse-api' }
+        )}`;
+
+      const adminCookie = signFor(adminUser);
+      const mgrCookie = signFor(mgrUser);
+      const repACookie = signFor(repA);
+      const mktACookie = signFor(mktA);
+
+      // Contact: Rep A accesses contactA (linked Company A) but not contactB; unmapped Manager fails closed; Admin accesses both
+      assert.equal(
+        (
+          await fetch(`${policyServer.baseUrl}/test/records/contacts/${contactA._id}`, {
+            headers: { Cookie: repACookie },
+          })
+        ).status,
+        200
+      );
+      assert.equal(
+        (
+          await fetch(`${policyServer.baseUrl}/test/records/contacts/${contactB._id}`, {
+            headers: { Cookie: repACookie },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await fetch(`${policyServer.baseUrl}/test/records/contacts/${contactA._id}`, {
+            headers: { Cookie: mgrCookie },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await fetch(`${policyServer.baseUrl}/test/records/contacts/${contactB._id}`, {
+            headers: { Cookie: adminCookie },
+          })
+        ).status,
+        200
+      );
+
+      // Activity: Rep A accesses activityA (linked Company A) but not activityB; unmapped Manager fails closed; Admin accesses both
+      assert.equal(
+        (
+          await fetch(`${policyServer.baseUrl}/test/records/activities/${activityA._id}`, {
+            headers: { Cookie: repACookie },
+          })
+        ).status,
+        200
+      );
+      assert.equal(
+        (
+          await fetch(`${policyServer.baseUrl}/test/records/activities/${activityB._id}`, {
+            headers: { Cookie: repACookie },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await fetch(`${policyServer.baseUrl}/test/records/activities/${activityA._id}`, {
+            headers: { Cookie: mgrCookie },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await fetch(`${policyServer.baseUrl}/test/records/activities/${activityB._id}`, {
+            headers: { Cookie: adminCookie },
+          })
+        ).status,
+        200
+      );
+
+      // CampaignAccount over HTTP without permittedCompanyIds: Admin -> 200; Marketing Manager (missing company scope), Sales Rep, Sales Manager -> 403
+      assert.equal(
+        (
+          await fetch(
+            `${policyServer.baseUrl}/test/records/campaign-accounts/${campaignAccountAB._id}`,
+            { headers: { Cookie: adminCookie } }
+          )
+        ).status,
+        200
+      );
+      assert.equal(
+        (
+          await fetch(
+            `${policyServer.baseUrl}/test/records/campaign-accounts/${campaignAccountAB._id}`,
+            { headers: { Cookie: mktACookie } }
+          )
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await fetch(
+            `${policyServer.baseUrl}/test/records/campaign-accounts/${campaignAccountAB._id}`,
+            { headers: { Cookie: repACookie } }
+          )
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await fetch(
+            `${policyServer.baseUrl}/test/records/campaign-accounts/${campaignAccountAB._id}`,
+            { headers: { Cookie: mgrCookie } }
+          )
+        ).status,
+        403
+      );
+
+      // CampaignAccount direct helper: authorized only when BOTH Campaign AND Company are authorized
+      const mktAUser = { id: String(mktA._id), role: mktA.role };
+      const mktBUser = { id: String(mktB._id), role: mktB.role };
+      const adminActor = { id: String(adminUser._id), role: adminUser.role };
+      const unknownRoleUser = { id: String(repA._id), role: 'Guest' };
+
+      assert.equal(
+        await canAccessCampaignAccount(mktAUser, campaignAccountAB, {
+          permittedCompanyIds: [companyA._id],
+        }),
+        true
+      );
+      // Campaign authorized (Mkt A), Company NOT authorized (only companyB permitted)
+      assert.equal(
+        await canAccessCampaignAccount(mktAUser, campaignAccountAB, {
+          permittedCompanyIds: [companyB._id],
+        }),
+        false
+      );
+      // Company authorized (companyA permitted), Campaign NOT authorized (Mkt B does not own campaignA)
+      assert.equal(
+        await canAccessCampaignAccount(mktBUser, campaignAccountAB, {
+          permittedCompanyIds: [companyA._id],
+        }),
+        false
+      );
+      // Admin allowed
+      assert.equal(
+        await canAccessCampaignAccount(adminActor, campaignAccountAB),
+        true
+      );
+
+      // Missing references, invalid ObjectId refs, non-existent refs, and unmapped roles fail closed safely
+      assert.equal(await canAccessContact(null, contactA), false);
+      assert.equal(await canAccessContact(mktAUser, null), false);
+      assert.equal(await canAccessContact(mktAUser, { companyId: null }), false);
+      assert.equal(
+        await canAccessContact(mktAUser, { companyId: 'invalid-object-id' }),
+        false
+      );
+      assert.equal(
+        await canAccessActivity(
+          { id: String(repA._id), role: repA.role },
+          { companyId: 'invalid-object-id' }
+        ),
+        false
+      );
+      assert.equal(
+        await canAccessActivity(unknownRoleUser, activityA),
+        false
+      );
+      assert.equal(await canAccessCampaignAccount(mktAUser, null), false);
+      assert.equal(
+        await canAccessCampaignAccount(mktAUser, {
+          campaignId: 'bad-id',
+          companyId: companyA._id,
+        }),
+        false
+      );
+      assert.equal(
+        await canAccessCampaignAccount(mktAUser, {
+          campaignId: campaignB._id,
+          companyId: 'bad-id',
+        }),
+        false
+      );
+      assert.equal(
+        await canAccessCampaignAccount(
+          mktAUser,
+          {
+            campaignId: new mongoose.Types.ObjectId(),
+            companyId: companyA._id,
+          },
+          { permittedCompanyIds: [companyA._id] }
+        ),
+        false
+      );
+      assert.equal(
+        await canAccessCampaignAccount(unknownRoleUser, campaignAccountAB, {
+          permittedCompanyIds: [companyA._id],
+        }),
+        false
       );
     });
   });
