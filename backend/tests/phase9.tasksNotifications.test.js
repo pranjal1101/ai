@@ -1,6 +1,9 @@
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import app from '../app.js';
@@ -15,8 +18,15 @@ import Lead from '../models/Lead.js';
 import Notification from '../models/Notification.js';
 import Task from '../models/Task.js';
 import User from '../models/User.js';
+import {
+  createFollowUpScheduler,
+  parseFollowUpIntervalMs,
+} from '../services/followUpScheduler.js';
 import { recalculateCompanyIntentScore } from '../services/intentScoringService.js';
-import { checkApproachingTaskFollowUps } from '../services/notificationService.js';
+import {
+  checkApproachingTaskFollowUps,
+  isTaskDueApproaching,
+} from '../services/notificationService.js';
 import { resolveSuiteTestUri, safeClearCollections } from './helpers/testDb.js';
 
 const PHASE9_MODELS = [
@@ -32,6 +42,8 @@ const PHASE9_MODELS = [
 ];
 const TEST_MONGODB_URI = resolveSuiteTestUri('phase9');
 const TEST_JWT_SECRET = 'phase9_test_jwt_secret_at_least_32_characters_long';
+const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const BACKEND_DIR = path.resolve(CURRENT_DIR, '..');
 
 function makeAuthCookie(user) {
   const token = jwt.sign(
@@ -676,7 +688,18 @@ describe('Phase 9 Task & Notification Management (M9)', () => {
       assert.equal(dueNotifs.length, 1);
       assert.match(dueNotifs[0].message, /Call procurement tomorrow morning/);
 
-      // 5. Campaign target reached trigger (associated account on Active campaign)
+      // 5. Campaign association & conversion do NOT spuriously trigger campaign_target_reached
+      // (no target threshold field is defined in Campaign schema or approved architecture)
+      const companySecond = await Company.create({
+        name: 'Nova Logistics Partner',
+        industry: 'Manufacturing',
+        location: 'Pune, India',
+        companySize: 'Medium',
+        status: 'Prospect',
+        intentScore: 75,
+        intentClassification: 'High Intent',
+      });
+
       const campaignRes = await apiRequest(baseUrl, '/api/campaigns', {
         method: 'POST',
         cookie: mktCookie,
@@ -696,16 +719,29 @@ describe('Phase 9 Task & Notification Management (M9)', () => {
         {
           method: 'POST',
           cookie: mktCookie,
-          body: { companyIds: [String(companyA._id)] },
+          body: { companyIds: [String(companyA._id), String(companySecond._id)] },
         }
       );
       assert.equal(assocRes.status, 201);
 
+      // Lead progresses to Converted -> lead_status_changed fires, not fake campaign_target_reached
+      for (const nextStatus of ['Qualified', 'Proposal', 'Converted']) {
+        const stepRes = await apiRequest(
+          baseUrl,
+          `/api/leads/${newLeadId}/status`,
+          {
+            method: 'PATCH',
+            cookie: repACookie,
+            body: { status: nextStatus },
+          }
+        );
+        assert.equal(stepRes.status, 200);
+      }
+
       const campNotifs = await Notification.find({
-        userId: mktUser._id,
         type: 'campaign_target_reached',
       }).lean();
-      assert.equal(campNotifs.length, 1);
+      assert.equal(campNotifs.length, 0);
 
       // Mark all read for Rep A clears unreadCount
       const readAllRes = await apiRequest(
@@ -715,6 +751,282 @@ describe('Phase 9 Task & Notification Management (M9)', () => {
       );
       assert.equal(readAllRes.status, 200);
       assert.equal(readAllRes.body.data.unreadCount, 0);
+    });
+  });
+
+  describe('Scheduled follow-up due notifications and lifecycle safety', () => {
+    it('executes scheduled follow-up detection without page opens and pushes over Socket.IO with duplicate suppression', async () => {
+      const repASession = await openSocketPollingSession(baseUrl, repACookie);
+      assert.match(repASession.connectText, /^40/);
+
+      // Create task directly in MongoDB (no REST call to Tasks or Notifications)
+      const soon = new Date(Date.now() + 6 * 60 * 60 * 1000);
+      await Task.create({
+        title: 'Scheduled contract follow-up',
+        assignedTo: repA._id,
+        companyId: companyA._id,
+        dueDate: soon,
+        status: 'Pending',
+      });
+
+      const pollPromise = pollSocketPackets(repASession);
+      const scheduler = createFollowUpScheduler({
+        intervalMs: 30,
+        runOnStart: true,
+      });
+
+      try {
+        assert.equal(scheduler.start(), true);
+        // Second start call does not spawn a duplicate timer
+        assert.equal(scheduler.start(), false);
+
+        // Wait across multiple ticks (~120ms = ~4 ticks) to confirm zero duplicate notifications
+        await new Promise((resolve) => setTimeout(resolve, 130));
+        const packets = await pollPromise;
+        assert.match(packets, /notification:new/);
+        assert.match(packets, /follow_up_due/);
+        assert.match(packets, /Scheduled contract follow-up/);
+
+        const stored = await Notification.find({
+          userId: repA._id,
+          type: 'follow_up_due',
+        }).lean();
+        assert.equal(stored.length, 1);
+
+        // Additional explicit repeated run stays idempotent
+        await scheduler.runOnce();
+        await scheduler.runOnce();
+        const countAfterRepeats = await Notification.countDocuments({
+          userId: repA._id,
+          type: 'follow_up_due',
+        });
+        assert.equal(countAfterRepeats, 1);
+      } finally {
+        await scheduler.stop();
+        assert.equal(scheduler.isRunning(), false);
+        const postStopResult = await scheduler.runOnce();
+        assert.equal(postStopResult.skipped, true);
+      }
+    });
+
+    it('enforces exact due-date boundaries, skips completed tasks and inactive assignees', async () => {
+      const refNow = new Date('2026-12-15T12:00:00.000Z');
+      const hourMs = 60 * 60 * 1000;
+
+      // Exact +48h upper boundary (should notify) and +48h + 1ms (should NOT notify)
+      const exactUpper = new Date(refNow.getTime() + 48 * hourMs);
+      const justOutsideUpper = new Date(refNow.getTime() + 48 * hourMs + 1);
+      // Exact -24h lower grace boundary (should notify) and -24h - 1ms (should NOT notify)
+      const exactLower = new Date(refNow.getTime() - 24 * hourMs);
+      const justOutsideLower = new Date(refNow.getTime() - 24 * hourMs - 1);
+
+      assert.equal(
+        isTaskDueApproaching(
+          { dueDate: exactUpper, status: 'Pending' },
+          { referenceTime: refNow }
+        ),
+        true
+      );
+      assert.equal(
+        isTaskDueApproaching(
+          { dueDate: justOutsideUpper, status: 'Pending' },
+          { referenceTime: refNow }
+        ),
+        false
+      );
+      assert.equal(
+        isTaskDueApproaching(
+          { dueDate: exactLower, status: 'In Progress' },
+          { referenceTime: refNow }
+        ),
+        true
+      );
+      assert.equal(
+        isTaskDueApproaching(
+          { dueDate: justOutsideLower, status: 'Pending' },
+          { referenceTime: refNow }
+        ),
+        false
+      );
+      assert.equal(
+        isTaskDueApproaching(
+          { dueDate: null, status: 'Pending' },
+          { referenceTime: refNow }
+        ),
+        false
+      );
+
+      await Task.create([
+        {
+          title: 'At +48h boundary',
+          assignedTo: repA._id,
+          dueDate: exactUpper,
+          status: 'Pending',
+        },
+        {
+          title: 'Just past +48h boundary',
+          assignedTo: repA._id,
+          dueDate: justOutsideUpper,
+          status: 'Pending',
+        },
+        {
+          title: 'At -24h grace boundary',
+          assignedTo: repA._id,
+          dueDate: exactLower,
+          status: 'In Progress',
+        },
+        {
+          title: 'Too stale past -24h grace',
+          assignedTo: repA._id,
+          dueDate: justOutsideLower,
+          status: 'Pending',
+        },
+        {
+          title: 'Completed task within window',
+          assignedTo: repA._id,
+          dueDate: refNow,
+          status: 'Completed',
+        },
+        {
+          title: 'Inactive assignee task within window',
+          assignedTo: inactiveUser._id,
+          dueDate: refNow,
+          status: 'Pending',
+        },
+        {
+          title: 'No due date task',
+          assignedTo: repA._id,
+          status: 'Pending',
+        },
+      ]);
+
+      await checkApproachingTaskFollowUps({ referenceTime: refNow });
+      await checkApproachingTaskFollowUps({ referenceTime: refNow });
+
+      const repNotifs = await Notification.find({
+        userId: repA._id,
+        type: 'follow_up_due',
+      }).lean();
+      assert.equal(repNotifs.length, 2);
+      const messages = repNotifs.map((n) => n.message).join(' | ');
+      assert.match(messages, /At \+48h boundary/);
+      assert.match(messages, /At -24h grace boundary/);
+      assert.doesNotMatch(messages, /Just past \+48h boundary/);
+      assert.doesNotMatch(messages, /Too stale past -24h grace/);
+      assert.doesNotMatch(messages, /Completed task within window/);
+
+      // Inactive assignee must never receive notifications
+      assert.equal(
+        await Notification.countDocuments({ userId: inactiveUser._id }),
+        0
+      );
+    });
+
+    it('isolates scheduler errors, prevents concurrent overlap, and wires into server startup/shutdown', async () => {
+      assert.equal(parseFollowUpIntervalMs('0'), 0);
+      assert.equal(parseFollowUpIntervalMs('false'), 0);
+      assert.equal(parseFollowUpIntervalMs('1000'), 1000);
+      assert.equal(parseFollowUpIntervalMs('invalid'), 300000);
+
+      // Overlap guard and safe error containment without process crash
+      const recordedErrors = [];
+      let shouldFail = true;
+      let releaseSlowCheck;
+      const slowGate = new Promise((resolve) => {
+        releaseSlowCheck = resolve;
+      });
+
+      const scheduler = createFollowUpScheduler({
+        intervalMs: 10000,
+        runOnStart: false,
+        onError: (err) => recordedErrors.push(err.message),
+        checkFn: async () => {
+          if (shouldFail) {
+            throw new Error('Simulated transient Mongo timeout');
+          }
+          await slowGate;
+          return [];
+        },
+      });
+
+      const failedRun = await scheduler.runOnce();
+      assert.ok(failedRun.error);
+      assert.deepEqual(recordedErrors, ['Simulated transient Mongo timeout']);
+
+      shouldFail = false;
+      const slowRunPromise = scheduler.runOnce();
+      assert.equal(scheduler.isExecuting(), true);
+      const overlappingRun = await scheduler.runOnce();
+      assert.equal(overlappingRun.skipped, true);
+      assert.equal(overlappingRun.reason, 'in_flight');
+
+      releaseSlowCheck();
+      await slowRunPromise;
+      await scheduler.stop();
+
+      // Subprocess startup + background check + clean shutdown verification via server.js
+      const dueTask = await Task.create({
+        title: 'Subprocess scheduled reminder',
+        assignedTo: repB._id,
+        dueDate: new Date(Date.now() + 2 * 60 * 60 * 1000),
+        status: 'Pending',
+      });
+
+      const child = spawn(process.execPath, ['server.js'], {
+        cwd: BACKEND_DIR,
+        env: {
+          ...process.env,
+          DOTENV_CONFIG_PATH: path.join(BACKEND_DIR, '.nonexistent.env'),
+          PORT: '5091',
+          NODE_ENV: 'test',
+          MONGODB_URI: TEST_MONGODB_URI,
+          JWT_SECRET: TEST_JWT_SECRET,
+          FRONTEND_URL: 'http://localhost:5173',
+          FOLLOW_UP_CHECK_INTERVAL_MS: '50',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (d) => {
+        stdout += d.toString();
+      });
+      child.stderr.on('data', (d) => {
+        stderr += d.toString();
+      });
+
+      try {
+        const deadline = Date.now() + 8000;
+        let persisted = null;
+        while (Date.now() < deadline) {
+          if (stdout.includes('MarketPulse backend listening on port 5091')) {
+            persisted = await Notification.findOne({
+              userId: repB._id,
+              type: 'follow_up_due',
+            }).lean();
+            if (persisted) {
+              break;
+            }
+          }
+          await new Promise((resolve) => setTimeout(resolve, 60));
+        }
+
+        assert.ok(persisted, `Expected background notification. stderr=${stderr}`);
+        assert.match(persisted.message, /Subprocess scheduled reminder/);
+        assert.match(persisted.eventKey, new RegExp(`^follow_up_due:${dueTask._id}:`));
+        assert.equal(stderr.trim(), '');
+      } finally {
+        child.kill();
+        await new Promise((resolve) => {
+          if (child.exitCode !== null || child.signalCode !== null) {
+            resolve();
+            return;
+          }
+          child.once('exit', resolve);
+          setTimeout(resolve, 2000);
+        });
+      }
     });
   });
 });

@@ -14,7 +14,6 @@ import {
   LEAD_TRANSITIONS,
 } from '../utils/crmConstants.js';
 import {
-  notifyConvertedCampaignsForLead,
   notifyLeadAssigned,
   notifyLeadStatusChanged,
 } from './notificationService.js';
@@ -499,10 +498,6 @@ export async function updateLeadStatus(user, leadId, { status: targetStatus, rea
     newStatus: targetStatus,
     actor: user,
   });
-
-  if (targetStatus === 'Converted') {
-    await notifyConvertedCampaignsForLead(lead);
-  }
 
   return lead;
 }

@@ -340,76 +340,30 @@ export async function checkApproachingTaskFollowUps({
     return [];
   }
 
-  const results = await Promise.all(
-    approachingTasks.map((task) =>
-      notifyFollowUpApproaching({ task, referenceTime, windowHours })
-    )
-  );
-  return results.flat();
+  const results = [];
+  const BATCH_SIZE = 25;
+  for (let i = 0; i < approachingTasks.length; i += BATCH_SIZE) {
+    const batch = approachingTasks.slice(i, i + BATCH_SIZE);
+    const batchResults = await Promise.all(
+      batch.map((task) =>
+        notifyFollowUpApproaching({ task, referenceTime, windowHours })
+      )
+    );
+    results.push(...batchResults.flat());
+  }
+  return results;
 }
 
 /**
  * Trigger 5: Campaign target reached.
+ *
+ * The approved ARCHITECTURE.md and Campaign schema define audience filter criteria
+ * and reporting metrics without any target count/goal threshold field. Do not invent
+ * an unapproved threshold heuristic; fail closed unless an explicit approved numeric
+ * target threshold is supplied and satisfied.
  */
-export async function notifyCampaignTargetReached({
-  campaign,
-  targetedCompaniesCount = 0,
-  convertedLead = null,
-}) {
-  if (!campaign?._id) {
-    return [];
-  }
-
-  const admins = await User.find({ role: 'Admin', isActive: true })
-    .select('_id')
-    .lean();
-  const candidateIds = [campaign.createdBy, ...admins.map((a) => a._id)];
-
-  if (convertedLead) {
-    return notifyUniqueActiveUsers({
-      candidateIds,
-      type: 'campaign_target_reached',
-      message: `Campaign "${campaign.name}" achieved a converted lead: "${convertedLead.title}".`,
-      eventKey: `campaign_target_reached:${campaign._id}:converted:${convertedLead._id}`,
-    });
-  }
-
-  return notifyUniqueActiveUsers({
-    candidateIds,
-    type: 'campaign_target_reached',
-    message: `Campaign "${campaign.name}" reached target accounts (${targetedCompaniesCount} associated companies).`,
-    eventKey: `campaign_target_reached:${campaign._id}:accounts_associated`,
-  });
-}
-
-export async function notifyConvertedCampaignsForLead(lead) {
-  if (!lead?.companyId || lead.status !== 'Converted') {
-    return [];
-  }
-
-  const assocRows = await CampaignAccount.find({ companyId: lead.companyId })
-    .select('campaignId')
-    .lean();
-  if (assocRows.length === 0) {
-    return [];
-  }
-
-  const campaignIds = assocRows.map((row) => row.campaignId);
-  const activeCampaigns = await Campaign.find({
-    _id: { $in: campaignIds },
-    status: 'Active',
-  }).lean();
-
-  if (activeCampaigns.length === 0) {
-    return [];
-  }
-
-  const results = await Promise.all(
-    activeCampaigns.map((campaign) =>
-      notifyCampaignTargetReached({ campaign, convertedLead: lead })
-    )
-  );
-  return results.flat();
+export async function notifyCampaignTargetReached() {
+  return [];
 }
 
 /**

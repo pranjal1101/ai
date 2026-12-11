@@ -480,15 +480,17 @@ describe('Phase 10 Complete Application QA, End-to-End & Security Verification (
     assert.equal(markAllRes.status, 200);
     assert.equal(markAllRes.body.data.unreadCount, 0);
 
-    // Verify Marketing Manager received campaign_target_reached notification
+    // Verify Marketing Manager does NOT receive spurious campaign_target_reached alerts
+    // (approved Campaign schema defines no target threshold)
     const mktNotifsRes = await apiRequest(baseUrl, '/api/notifications', {
       cookie: mktCookie,
     });
     assert.equal(mktNotifsRes.status, 200);
-    assert.ok(
+    assert.equal(
       mktNotifsRes.body.data.items.some(
         (n) => n.type === 'campaign_target_reached'
-      )
+      ),
+      false
     );
   });
 
