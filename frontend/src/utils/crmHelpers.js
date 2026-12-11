@@ -1,0 +1,140 @@
+export const COMPANY_STATUSES = ['Prospect', 'Customer', 'Inactive'];
+
+export const LEAD_STATUSES = [
+  'New',
+  'Contacted',
+  'Qualified',
+  'Proposal',
+  'Converted',
+  'Lost',
+];
+
+export const LEAD_TRANSITIONS = {
+  New: ['Contacted', 'Qualified', 'Lost'],
+  Contacted: ['Qualified', 'Proposal', 'Lost'],
+  Qualified: ['Proposal', 'Converted', 'Lost'],
+  Proposal: ['Converted', 'Lost'],
+  Converted: [],
+  Lost: ['New', 'Contacted', 'Qualified', 'Proposal'],
+};
+
+export const ADMIN_CONVERTED_TRANSITIONS = ['Qualified', 'Proposal', 'Lost'];
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function getAvailableLeadTransitions(currentStatus, userRole) {
+  if (!currentStatus) {
+    return [];
+  }
+  if (currentStatus === 'Converted') {
+    return userRole === 'Admin' ? ADMIN_CONVERTED_TRANSITIONS : [];
+  }
+  return LEAD_TRANSITIONS[currentStatus] || [];
+}
+
+export function requiresStatusChangeReason(fromStatus, toStatus) {
+  if (!fromStatus || !toStatus) {
+    return false;
+  }
+  return fromStatus === 'Lost' || fromStatus === 'Converted';
+}
+
+export function validateCompanyForm(values = {}) {
+  const errors = {};
+  const name = (values.name || '').trim();
+  if (name.length < 2 || name.length > 150) {
+    errors.name = 'Company name must be between 2 and 150 characters.';
+  }
+
+  if (values.employeeCount !== '' && values.employeeCount !== undefined && values.employeeCount !== null) {
+    const count = Number(values.employeeCount);
+    if (!Number.isFinite(count) || count < 0) {
+      errors.employeeCount = 'Employee count must be 0 or greater.';
+    }
+  }
+
+  if (values.annualRevenue !== '' && values.annualRevenue !== undefined && values.annualRevenue !== null) {
+    const revenue = Number(values.annualRevenue);
+    if (!Number.isFinite(revenue) || revenue < 0) {
+      errors.annualRevenue = 'Annual revenue must be 0 or greater.';
+    }
+  }
+
+  if (values.status && !COMPANY_STATUSES.includes(values.status)) {
+    errors.status = `Status must be one of: ${COMPANY_STATUSES.join(', ')}.`;
+  }
+
+  return errors;
+}
+
+export function validateContactForm(values = {}) {
+  const errors = {};
+
+  if (!(values.firstName || '').trim()) {
+    errors.firstName = 'First name is required.';
+  }
+  if (!(values.lastName || '').trim()) {
+    errors.lastName = 'Last name is required.';
+  }
+
+  const email = (values.email || '').trim();
+  if (!email) {
+    errors.email = 'Email is required.';
+  } else if (!EMAIL_REGEX.test(email)) {
+    errors.email = 'Enter a valid email address.';
+  }
+
+  if (!(values.companyId || '').trim()) {
+    errors.companyId = 'Please select a company.';
+  }
+
+  return errors;
+}
+
+export function validateLeadForm(values = {}) {
+  const errors = {};
+  const title = (values.title || '').trim();
+
+  if (title.length < 2 || title.length > 150) {
+    errors.title = 'Lead title must be between 2 and 150 characters.';
+  }
+
+  if (!(values.companyId || '').trim()) {
+    errors.companyId = 'Please select a company.';
+  }
+
+  if (values.estimatedValue !== '' && values.estimatedValue !== undefined && values.estimatedValue !== null) {
+    const amount = Number(values.estimatedValue);
+    if (!Number.isFinite(amount) || amount < 0) {
+      errors.estimatedValue = 'Estimated value must be 0 or greater.';
+    }
+  }
+
+  return errors;
+}
+
+export function validateLeadStatusUpdate({
+  fromStatus,
+  toStatus,
+  reason = '',
+  userRole,
+}) {
+  const allowed = getAvailableLeadTransitions(fromStatus, userRole);
+  if (!toStatus || !allowed.includes(toStatus)) {
+    return 'Select a valid status transition.';
+  }
+
+  if (requiresStatusChangeReason(fromStatus, toStatus) && reason.trim().length < 3) {
+    return 'A reason of at least 3 characters is required for this status change.';
+  }
+
+  return '';
+}
+
+export function extractApiErrorMessage(error, fallback = 'Request failed.') {
+  const details = error?.response?.data?.error?.details;
+  if (Array.isArray(details) && details.length > 0) {
+    return details.map((d) => d.message).join(' ');
+  }
+  return error?.response?.data?.message || error?.message || fallback;
+}

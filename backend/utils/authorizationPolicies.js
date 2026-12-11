@@ -89,6 +89,28 @@ export function canAccessTask(user, task, { permittedAssigneeIds } = {}) {
 }
 
 /**
+ * Return distinct Company ObjectIds linked to a user via assigned Lead or Task records.
+ */
+export async function getAssignedCompanyIds(userId) {
+  if (!userId || !mongoose.isValidObjectId(userId)) {
+    return [];
+  }
+
+  const [leadCompanyIds, taskCompanyIds] = await Promise.all([
+    Lead.distinct('companyId', { assignedTo: userId }),
+    Task.distinct('companyId', { assignedTo: userId, companyId: { $ne: null } }),
+  ]);
+
+  const seen = new Map();
+  for (const id of [...leadCompanyIds, ...taskCompanyIds]) {
+    if (id) {
+      seen.set(String(id), id);
+    }
+  }
+  return Array.from(seen.values());
+}
+
+/**
  * Company access policy:
  * - Admin: full access
  * - Sales Representative: only companies linked to the representative via assigned Lead or Task records

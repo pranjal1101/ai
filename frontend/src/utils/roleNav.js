@@ -1,3 +1,4 @@
+const CRM_ROLES = ['Admin', 'Sales Representative'];
 const SALES_ROLES = ['Admin', 'Sales Manager', 'Sales Representative'];
 const MARKETING_ROLES = ['Admin', 'Marketing Manager'];
 
@@ -13,6 +14,14 @@ export function getNavItemsForRole(role) {
   }
 
   items.push({ to: '/account', label: 'Account' });
+
+  if (CRM_ROLES.includes(role)) {
+    items.push(
+      { to: '/companies', label: 'Companies' },
+      { to: '/contacts', label: 'Contacts' },
+      { to: '/leads', label: 'Leads' }
+    );
+  }
 
   if (SALES_ROLES.includes(role)) {
     items.push({ to: '/sales', label: 'Sales' });
