@@ -658,6 +658,24 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
         400
       );
 
+      // Reject client-supplied statusHistory on lead creation
+      const injectedHistoryCreate = await apiRequest(baseUrl, '/api/leads', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: {
+          title: 'Spoofed History Lead',
+          companyId: String(companyA._id),
+          statusHistory: [
+            {
+              previousStatus: 'New',
+              newStatus: 'Converted',
+              changedBy: String(adminUser._id),
+            },
+          ],
+        },
+      });
+      assert.equal(injectedHistoryCreate.status, 400);
+
       // Admin creates lead on Company A + Contact A assigned to Rep A (default status 'New')
       const leadRes = await apiRequest(baseUrl, '/api/leads', {
         method: 'POST',
@@ -675,6 +693,7 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
       const leadId = leadRes.body.data.lead._id;
       assert.equal(leadRes.body.data.lead.status, 'New');
       assert.equal(leadRes.body.data.lead.assignedTo.email, repA.email);
+      assert.deepEqual(leadRes.body.data.lead.statusHistory, []);
 
       // List, search, filter, sort
       const listFiltered = await apiRequest(
@@ -715,13 +734,31 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
         403
       );
 
-      // Rep A cannot reassign leads; Admin reassigns to Rep B and rejects inactive/wrong-role
+      // Rep A and Sales Manager cannot assign leads or list eligible assignees (Admin only -> 403)
       assert.equal(
         (
           await apiRequest(baseUrl, `/api/leads/${leadId}/assign`, {
             method: 'PATCH',
             cookie: repACookie,
             body: { assignedTo: String(repB._id) },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await apiRequest(baseUrl, `/api/leads/${leadId}/assign`, {
+            method: 'PATCH',
+            cookie: salesMgrCookie,
+            body: { assignedTo: String(repB._id) },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await apiRequest(baseUrl, '/api/leads/assignees', {
+            cookie: salesMgrCookie,
           })
         ).status,
         403
@@ -748,7 +785,7 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
       assert.equal(reassigned.status, 200);
       assert.equal(reassigned.body.data.lead.assignedTo.email, repB.email);
 
-      // Direct status/assignedTo tampering on PUT /api/leads/:id is rejected
+      // Direct status/assignedTo/statusHistory tampering on PUT /api/leads/:id is rejected
       assert.equal(
         (
           await apiRequest(baseUrl, `/api/leads/${leadId}`, {
@@ -759,8 +796,26 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
         ).status,
         400
       );
+      assert.equal(
+        (
+          await apiRequest(baseUrl, `/api/leads/${leadId}`, {
+            method: 'PUT',
+            cookie: repBCookie,
+            body: {
+              statusHistory: [
+                {
+                  previousStatus: 'New',
+                  newStatus: 'Converted',
+                  changedBy: String(repB._id),
+                },
+              ],
+            },
+          })
+        ).status,
+        400
+      );
 
-      // Status transitions: New -> Converted invalid (400); New -> Lost valid
+      // Failed status transition: New -> Converted invalid (400) and records no history entry
       assert.equal(
         (
           await apiRequest(baseUrl, `/api/leads/${leadId}/status`, {
@@ -771,6 +826,13 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
         ).status,
         400
       );
+      const afterFailedTransition = await apiRequest(
+        baseUrl,
+        `/api/leads/${leadId}`,
+        { cookie: repBCookie }
+      );
+      assert.equal(afterFailedTransition.body.data.lead.statusHistory.length, 0);
+
       const toLost = await apiRequest(
         baseUrl,
         `/api/leads/${leadId}/status`,
@@ -782,8 +844,19 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
       );
       assert.equal(toLost.status, 200);
       assert.equal(toLost.body.data.lead.status, 'Lost');
+      assert.equal(toLost.body.data.lead.notes, 'Inbound enterprise inquiry');
+      assert.equal(toLost.body.data.lead.statusHistory.length, 1);
+      assert.equal(toLost.body.data.lead.statusHistory[0].previousStatus, 'New');
+      assert.equal(toLost.body.data.lead.statusHistory[0].newStatus, 'Lost');
+      assert.equal(
+        String(toLost.body.data.lead.statusHistory[0].changedBy),
+        String(repB._id)
+      );
+      assert.equal(toLost.body.data.lead.statusHistory[0].changedByName, repB.name);
+      assert.equal(toLost.body.data.lead.statusHistory[0].changedByRole, repB.role);
+      assert.ok(toLost.body.data.lead.statusHistory[0].changedAt);
 
-      // Reopening Lost lead without reason fails (400); with reason succeeds (200) and audits notes
+      // Reopening Lost lead without reason fails (400) without adding history; with reason succeeds (200) and records durable statusHistory without altering notes
       assert.equal(
         (
           await apiRequest(baseUrl, `/api/leads/${leadId}/status`, {
@@ -794,6 +867,13 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
         ).status,
         400
       );
+      const afterMissingReason = await apiRequest(
+        baseUrl,
+        `/api/leads/${leadId}`,
+        { cookie: repBCookie }
+      );
+      assert.equal(afterMissingReason.body.data.lead.statusHistory.length, 1);
+
       const reopened = await apiRequest(
         baseUrl,
         `/api/leads/${leadId}/status`,
@@ -808,9 +888,13 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
       );
       assert.equal(reopened.status, 200);
       assert.equal(reopened.body.data.lead.status, 'Contacted');
-      assert.match(
-        reopened.body.data.lead.notes,
-        /Customer requested revised proposal/
+      assert.equal(reopened.body.data.lead.notes, 'Inbound enterprise inquiry');
+      assert.equal(reopened.body.data.lead.statusHistory.length, 2);
+      assert.equal(reopened.body.data.lead.statusHistory[1].previousStatus, 'Lost');
+      assert.equal(reopened.body.data.lead.statusHistory[1].newStatus, 'Contacted');
+      assert.equal(
+        reopened.body.data.lead.statusHistory[1].reason,
+        'Customer requested revised proposal'
       );
 
       // Progress Contacted -> Qualified -> Proposal -> Converted
@@ -845,6 +929,13 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
         ).status,
         400
       );
+      const afterFailedOverride = await apiRequest(
+        baseUrl,
+        `/api/leads/${leadId}`,
+        { cookie: adminCookie }
+      );
+      assert.equal(afterFailedOverride.body.data.lead.statusHistory.length, 5);
+
       const adminOverride = await apiRequest(
         baseUrl,
         `/api/leads/${leadId}/status`,
@@ -856,8 +947,41 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
       );
       assert.equal(adminOverride.status, 200);
       assert.equal(adminOverride.body.data.lead.status, 'Lost');
+      assert.equal(
+        adminOverride.body.data.lead.notes,
+        'Inbound enterprise inquiry'
+      );
+      assert.equal(adminOverride.body.data.lead.statusHistory.length, 6);
+      const overrideEntry = adminOverride.body.data.lead.statusHistory[5];
+      assert.equal(overrideEntry.previousStatus, 'Converted');
+      assert.equal(overrideEntry.newStatus, 'Lost');
+      assert.equal(String(overrideEntry.changedBy), String(adminUser._id));
+      assert.equal(overrideEntry.changedByName, adminUser.name);
+      assert.equal(overrideEntry.changedByRole, 'Admin');
+      assert.equal(overrideEntry.reason, 'Contract cancelled before signing');
 
-      // Eligible assignees endpoint returns only active Sales Reps
+      // Editing notes does not erase or modify durable statusHistory
+      const updatedNotes = await apiRequest(baseUrl, `/api/leads/${leadId}`, {
+        method: 'PUT',
+        cookie: repBCookie,
+        body: { notes: 'Updated commercial summary notes' },
+      });
+      assert.equal(updatedNotes.status, 200);
+      assert.equal(
+        updatedNotes.body.data.lead.notes,
+        'Updated commercial summary notes'
+      );
+      assert.equal(updatedNotes.body.data.lead.statusHistory.length, 6);
+      assert.equal(
+        updatedNotes.body.data.lead.statusHistory[1].reason,
+        'Customer requested revised proposal'
+      );
+      assert.equal(
+        updatedNotes.body.data.lead.statusHistory[5].reason,
+        'Contract cancelled before signing'
+      );
+
+      // Eligible assignees endpoint returns only active Sales Reps for Admin
       const assigneesRes = await apiRequest(baseUrl, '/api/leads/assignees', {
         cookie: adminCookie,
       });

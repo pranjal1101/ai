@@ -1,5 +1,44 @@
 import mongoose from 'mongoose';
 
+const leadStatusHistorySchema = new mongoose.Schema(
+  {
+    previousStatus: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    newStatus: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    changedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    changedByName: {
+      type: String,
+      trim: true,
+    },
+    changedByRole: {
+      type: String,
+      trim: true,
+    },
+    reason: {
+      type: String,
+      trim: true,
+    },
+    changedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  {
+    _id: false,
+  }
+);
+
 const leadSchema = new mongoose.Schema(
   {
     title: {
@@ -31,6 +70,10 @@ const leadSchema = new mongoose.Schema(
     notes: {
       type: String,
       trim: true,
+    },
+    statusHistory: {
+      type: [leadStatusHistorySchema],
+      default: [],
     },
   },
   {

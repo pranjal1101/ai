@@ -81,7 +81,7 @@ router.use(authenticate);
 // Registered before /:id so 'assignees' is not treated as an ObjectId param
 router.get(
   '/assignees',
-  authorizeRoles('Admin', 'Sales Manager'),
+  authorizeRoles('Admin'),
   listEligibleAssigneesHandler
 );
 
@@ -115,7 +115,7 @@ router.put(
 
 router.patch(
   '/:id/assign',
-  authorizeRoles('Admin', 'Sales Manager'),
+  authorizeRoles('Admin'),
   validateObjectId('id'),
   assignLeadValidation,
   assignLeadHandler

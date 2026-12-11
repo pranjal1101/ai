@@ -36,7 +36,7 @@ const EDITABLE_LEAD_FIELDS = [
   'notes',
 ];
 
-const PROTECTED_LEAD_FIELDS = ['_id', 'id', 'createdAt', 'updatedAt'];
+const PROTECTED_LEAD_FIELDS = ['_id', 'id', 'createdAt', 'updatedAt', 'statusHistory'];
 
 function isValidObjectIdString(value) {
   return (
@@ -456,10 +456,16 @@ export async function updateLeadStatus(user, leadId, { status: targetStatus, rea
     }
   }
 
-  const auditEntry = `[${new Date().toISOString()}] Status ${previousStatus} -> ${targetStatus} by ${user.name} (${user.role})${trimmedReason ? ` — Reason: ${trimmedReason}` : ''}`;
-
   lead.status = targetStatus;
-  lead.notes = lead.notes ? `${lead.notes}\n${auditEntry}` : auditEntry;
+  lead.statusHistory.push({
+    previousStatus,
+    newStatus: targetStatus,
+    changedBy: user.id,
+    changedByName: user.name,
+    changedByRole: user.role,
+    ...(trimmedReason ? { reason: trimmedReason } : {}),
+    changedAt: new Date(),
+  });
 
   await lead.save();
   await populateLead(lead);
@@ -468,8 +474,11 @@ export async function updateLeadStatus(user, leadId, { status: targetStatus, rea
 
 export async function listEligibleAssignees(user) {
   if (user.role !== 'Admin') {
-    // Sales Manager fails closed until team/manager mapping exists in User schema
-    return [];
+    throw new ApiError(
+      403,
+      'You do not have permission to view eligible assignees',
+      'FORBIDDEN'
+    );
   }
 
   return User.find({ role: 'Sales Representative', isActive: true })

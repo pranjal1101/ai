@@ -282,12 +282,14 @@ export default function LeadDetailPage() {
                     </div>
                   </div>
 
-                  {lead.notes && (
-                    <div className="mp-subcard">
-                      <div className="mp-meta-key">Notes &amp; Status History</div>
+                  <div className="mp-subcard">
+                    <div className="mp-meta-key">Notes</div>
+                    {lead.notes ? (
                       <pre className="mp-code-block">{lead.notes}</pre>
-                    </div>
-                  )}
+                    ) : (
+                      <p className="mp-empty-state">No notes added yet.</p>
+                    )}
+                  </div>
                 </>
               )}
             </section>
@@ -399,6 +401,56 @@ export default function LeadDetailPage() {
                 </form>
               </section>
             )}
+
+            <section className="mp-card">
+              <h2 className="mp-section-title">Status History</h2>
+              {(lead.statusHistory || []).length === 0 ? (
+                <p className="mp-empty-state">
+                  No status changes recorded yet.
+                </p>
+              ) : (
+                <div className="mp-table-wrap">
+                  <table className="mp-table">
+                    <thead>
+                      <tr>
+                        <th>Timestamp</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Changed By</th>
+                        <th>Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...lead.statusHistory].reverse().map((entry, idx) => (
+                        <tr key={`${entry.changedAt || idx}-${idx}`}>
+                          <td>
+                            {entry.changedAt
+                              ? new Date(entry.changedAt).toLocaleString()
+                              : '—'}
+                          </td>
+                          <td>
+                            <StatusBadge status={entry.previousStatus} />
+                          </td>
+                          <td>
+                            <StatusBadge status={entry.newStatus} />
+                          </td>
+                          <td>
+                            {entry.changedByName
+                              ? `${entry.changedByName}${
+                                  entry.changedByRole
+                                    ? ` (${entry.changedByRole})`
+                                    : ''
+                                }`
+                              : '—'}
+                          </td>
+                          <td>{entry.reason || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           </>
         ) : null}
       </main>
