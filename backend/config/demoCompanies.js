@@ -52,13 +52,3 @@ export function getDemoCompanySpecByKey(demoKey) {
   const normalized = demoKey.trim().toLowerCase();
   return DEMO_COMPANIES.find((item) => item.demoKey === normalized) || null;
 }
-
-export function getDemoCompanySpecByName(name) {
-  if (typeof name !== 'string') {
-    return null;
-  }
-  const normalized = name.trim().toLowerCase();
-  return (
-    DEMO_COMPANIES.find((item) => item.name.toLowerCase() === normalized) || null
-  );
-}

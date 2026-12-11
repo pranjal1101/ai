@@ -258,6 +258,125 @@ describe('Phase 5 Website Activity Tracking (M5)', () => {
       ).toString('utf8');
       assert.equal(decodedRaw.includes('apex-manufacturing'), false);
     });
+
+    it('enforces DB uniqueness on demoKey and isolates seeded demo companies from duplicate-named ordinary companies', async () => {
+      // Ordinary companies without demoKey (including empty/null) must not collide
+      const ordinaryCo1 = await Company.create({
+        name: 'Apex Precision Manufacturing (Demo)',
+        industry: 'Manufacturing',
+        status: 'Customer',
+      });
+      const ordinaryCo2 = await Company.create({
+        name: 'Another Ordinary Company',
+        demoKey: '   ',
+        status: 'Prospect',
+      });
+      const ordinaryCo3 = await Company.create({
+        name: 'Third Ordinary Company',
+        demoKey: null,
+        status: 'Prospect',
+      });
+      assert.equal(ordinaryCo1.demoKey, undefined);
+      assert.equal(ordinaryCo2.demoKey, undefined);
+      assert.equal(ordinaryCo3.demoKey, undefined);
+
+      // Seeding must NOT hijack ordinaryCo1 despite identical display name
+      const firstSeed = await seedDemoCompanies();
+      assert.equal(firstSeed.length, DEMO_COMPANIES.length);
+      assert.ok(firstSeed.every((item) => item.created === true));
+
+      const apexSeeded = await Company.findOne({ demoKey: 'apex-manufacturing' });
+      assert.ok(apexSeeded);
+      assert.notEqual(String(apexSeeded._id), String(ordinaryCo1._id));
+
+      const refreshedOrdinary = await Company.findById(ordinaryCo1._id);
+      assert.equal(refreshedOrdinary.demoKey, undefined);
+
+      // DB-level unique partial index rejects duplicate demoKey
+      await assert.rejects(
+        Company.create({
+          name: 'Conflicting Demo Clone',
+          demoKey: 'apex-manufacturing',
+          status: 'Prospect',
+        }),
+        (err) => err.code === 11000
+      );
+
+      // Repeated seeding stays idempotent and keeps resolving the same seeded record
+      const secondSeed = await seedDemoCompanies();
+      assert.ok(secondSeed.every((item) => item.created === false));
+      const seededApexEntry = secondSeed.find(
+        (item) => item.demoKey === 'apex-manufacturing'
+      );
+      assert.equal(seededApexEntry.companyId, String(apexSeeded._id));
+
+      // CRM endpoints cannot forge or modify demoKey on companies
+      const createWithDemoKey = await apiRequest(baseUrl, '/api/companies', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: { name: 'Spoofed Demo Co', demoKey: 'custom-demo' },
+      });
+      assert.equal(createWithDemoKey.status, 400);
+
+      const updateWithDemoKey = await apiRequest(
+        baseUrl,
+        `/api/companies/${ordinaryCo1._id}`,
+        {
+          method: 'PUT',
+          cookie: adminCookie,
+          body: { demoKey: 'apex-manufacturing' },
+        }
+      );
+      assert.equal(updateWithDemoKey.status, 400);
+
+      // Rename seeded demo company via CRM PUT; directory, token, and tracking still resolve by demoKey
+      const renamedRes = await apiRequest(
+        baseUrl,
+        `/api/companies/${apexSeeded._id}`,
+        {
+          method: 'PUT',
+          cookie: adminCookie,
+          body: { name: 'Apex Precision Manufacturing Renamed' },
+        }
+      );
+      assert.equal(renamedRes.status, 200);
+
+      const listRes = await apiRequest(baseUrl, '/api/activities/demo/companies');
+      assert.equal(listRes.status, 200);
+      assert.equal(listRes.body.data.companies.length, DEMO_COMPANIES.length);
+      const listedApex = listRes.body.data.companies.find(
+        (c) => c.demoKey === 'apex-manufacturing'
+      );
+      assert.equal(listedApex.name, 'Apex Precision Manufacturing Renamed');
+
+      const tokenRes = await apiRequest(baseUrl, '/api/activities/demo/token', {
+        method: 'POST',
+        body: { demoKey: 'apex-manufacturing' },
+      });
+      assert.equal(tokenRes.status, 200);
+
+      const trackRes = await apiRequest(baseUrl, '/api/activities', {
+        method: 'POST',
+        body: {
+          companyToken: tokenRes.body.data.token,
+          visitorId: 'vis-dup-name-test',
+          sessionId: 'ses-dup-name-test',
+          eventType: 'homepage_visit',
+          page: '/',
+          eventMetadata: { check: 'stable-demo-key' },
+          idempotencyKey: 'evt-dup-name-stable-001',
+        },
+      });
+      assert.equal(trackRes.status, 201);
+      assert.equal(
+        String(trackRes.body.data.activity.companyId),
+        String(apexSeeded._id)
+      );
+      assert.equal(
+        await Activity.countDocuments({ companyId: ordinaryCo1._id }),
+        0
+      );
+    });
   });
 
   describe('Activity event ingestion, validation, idempotency, and timestamps', () => {

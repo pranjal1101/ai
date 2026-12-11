@@ -96,21 +96,21 @@ function validateMetadataObject(rawMetadata) {
  * Return active seeded demonstration companies available on the demo website.
  */
 export async function listDemoCompanies() {
-  const demoNames = DEMO_COMPANIES.map((item) => item.name);
+  const demoKeys = DEMO_COMPANIES.map((item) => item.demoKey);
   const activeRecords = await Company.find({
-    name: { $in: demoNames },
+    demoKey: { $in: demoKeys },
     status: { $ne: 'Inactive' },
-  }).select('name industry location companySize website');
+  }).select('demoKey name industry location companySize website');
 
-  const byName = new Map(
-    activeRecords.map((company) => [company.name.toLowerCase(), company])
+  const byKey = new Map(
+    activeRecords.map((company) => [company.demoKey, company])
   );
 
   return DEMO_COMPANIES.reduce((acc, spec) => {
-    const record = byName.get(spec.name.toLowerCase());
+    const record = byKey.get(spec.demoKey);
     if (record) {
       acc.push({
-        demoKey: spec.demoKey,
+        demoKey: record.demoKey,
         name: record.name,
         industry: record.industry || spec.industry,
         location: record.location || spec.location,
@@ -144,9 +144,9 @@ export async function issueDemoCompanySessionToken(payload = {}) {
   }
 
   const company = await Company.findOne({
-    name: demoSpec.name,
+    demoKey: demoSpec.demoKey,
     status: { $ne: 'Inactive' },
-  }).select('_id name industry location companySize');
+  }).select('_id demoKey name industry location companySize');
 
   if (!company) {
     throw new ApiError(
@@ -158,14 +158,14 @@ export async function issueDemoCompanySessionToken(payload = {}) {
 
   const { token, expiresAt } = issueDemoCompanyToken({
     companyId: company._id,
-    demoKey: demoSpec.demoKey,
+    demoKey: company.demoKey,
   });
 
   return {
     token,
     expiresAt,
     company: {
-      demoKey: demoSpec.demoKey,
+      demoKey: company.demoKey,
       name: company.name,
       industry: company.industry || demoSpec.industry,
       location: company.location || demoSpec.location,
@@ -197,9 +197,9 @@ export async function recordActivity(payload = {}) {
 
   const company = await Company.findOne({
     _id: verifiedToken.companyId,
-    name: demoSpec.name,
+    demoKey: demoSpec.demoKey,
     status: { $ne: 'Inactive' },
-  }).select('_id name');
+  }).select('_id demoKey name');
 
   if (!company) {
     throw new ApiError(

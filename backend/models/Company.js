@@ -37,6 +37,15 @@ const companySchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    demoKey: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      set: (value) =>
+        value === null || (typeof value === 'string' && value.trim() === '')
+          ? undefined
+          : value,
+    },
     status: {
       type: String,
       trim: true,
@@ -67,6 +76,13 @@ companySchema.index({ industry: 1 });
 companySchema.index({ location: 1 });
 companySchema.index({ intentScore: 1 });
 companySchema.index({ status: 1 });
+companySchema.index(
+  { demoKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { demoKey: { $type: 'string' } },
+  }
+);
 
 const Company = mongoose.model('Company', companySchema);
 

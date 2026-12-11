@@ -11,17 +11,16 @@ export async function seedDemoCompanies() {
   const results = [];
 
   for (const spec of DEMO_COMPANIES) {
-    const { demoKey, ...companyFields } = spec;
-    let company = await Company.findOne({ name: companyFields.name });
+    let company = await Company.findOne({ demoKey: spec.demoKey });
     let created = false;
 
     if (!company) {
-      company = await Company.create(companyFields);
+      company = await Company.create(spec);
       created = true;
     }
 
     results.push({
-      demoKey,
+      demoKey: spec.demoKey,
       companyId: String(company._id),
       name: company.name,
       created,
