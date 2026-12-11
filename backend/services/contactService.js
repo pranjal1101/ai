@@ -188,12 +188,29 @@ export async function updateContact(user, contactId, payload) {
   }
 
   const updates = pickEditableContactFields(payload);
+  const nextCompanyId =
+    updates.companyId !== undefined
+      ? String(updates.companyId).trim()
+      : undefined;
 
   if (
-    updates.companyId !== undefined &&
-    String(updates.companyId) !== String(contact.companyId)
+    nextCompanyId !== undefined &&
+    nextCompanyId.toLowerCase() !== String(contact.companyId).toLowerCase()
   ) {
-    await resolvePermittedCompany(user, updates.companyId);
+    await resolvePermittedCompany(user, nextCompanyId);
+
+    const linkedLead = await Lead.exists({ contactId: contact._id });
+    if (linkedLead) {
+      throw new ApiError(
+        409,
+        'Cannot change contact company while leads reference this contact',
+        'CONFLICT'
+      );
+    }
+
+    updates.companyId = nextCompanyId;
+  } else if (nextCompanyId !== undefined) {
+    updates.companyId = String(contact.companyId);
   }
 
   Object.assign(contact, updates);

@@ -558,7 +558,37 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
         'Chief Operating Officer'
       );
 
-      // Linking Contact A to a Lead blocks deleting Contact A (409 CONFLICT)
+      // Contact company change WITHOUT any referencing Lead succeeds
+      const movedBToA = await apiRequest(
+        baseUrl,
+        `/api/contacts/${contactBId}`,
+        {
+          method: 'PUT',
+          cookie: adminCookie,
+          body: { companyId: String(companyA._id) },
+        }
+      );
+      assert.equal(movedBToA.status, 200);
+      assert.equal(
+        String(movedBToA.body.data.contact.companyId._id),
+        String(companyA._id)
+      );
+      const movedBBack = await apiRequest(
+        baseUrl,
+        `/api/contacts/${contactBId}`,
+        {
+          method: 'PUT',
+          cookie: adminCookie,
+          body: { companyId: String(companyB._id) },
+        }
+      );
+      assert.equal(movedBBack.status, 200);
+      assert.equal(
+        String(movedBBack.body.data.contact.companyId._id),
+        String(companyB._id)
+      );
+
+      // Linking Contact A to a Lead blocks deleting AND changing companyId (409 CONFLICT)
       const linkedLead = await Lead.create({
         title: 'Linked Lead',
         companyId: companyA._id,
@@ -566,6 +596,87 @@ describe('Phase 4 Core CRM Modules (Companies, Contacts, Leads)', () => {
         assignedTo: repA._id,
         status: 'New',
       });
+
+      const blockedCompanyMove = await apiRequest(
+        baseUrl,
+        `/api/contacts/${contactAId}`,
+        {
+          method: 'PUT',
+          cookie: adminCookie,
+          body: { companyId: String(companyB._id) },
+        }
+      );
+      assert.equal(blockedCompanyMove.status, 409);
+      assert.equal(blockedCompanyMove.body.error.code, 'CONFLICT');
+      assert.match(
+        blockedCompanyMove.body.message,
+        /Cannot change contact company while leads reference this contact/
+      );
+      assert.equal(
+        String((await Contact.findById(contactAId)).companyId),
+        String(companyA._id)
+      );
+      assert.equal(
+        String((await Lead.findById(linkedLead._id)).companyId),
+        String(companyA._id)
+      );
+
+      // Updating other Contact fields while a Lead references it succeeds
+      const updatedLinkedPhone = await apiRequest(
+        baseUrl,
+        `/api/contacts/${contactAId}`,
+        {
+          method: 'PUT',
+          cookie: repACookie,
+          body: { phone: '+91-9000000099' },
+        }
+      );
+      assert.equal(updatedLinkedPhone.status, 200);
+      assert.equal(updatedLinkedPhone.body.data.contact.phone, '+91-9000000099');
+
+      // Submitting unchanged companyId while a Lead references Contact A succeeds
+      const unchangedCompanyMove = await apiRequest(
+        baseUrl,
+        `/api/contacts/${contactAId}`,
+        {
+          method: 'PUT',
+          cookie: repACookie,
+          body: {
+            companyId: String(companyA._id).toUpperCase(),
+            designation: 'COO',
+          },
+        }
+      );
+      assert.equal(unchangedCompanyMove.status, 200);
+      assert.equal(unchangedCompanyMove.body.data.contact.designation, 'COO');
+      assert.equal(
+        String(unchangedCompanyMove.body.data.contact.companyId._id),
+        String(companyA._id)
+      );
+
+      // Unauthorized users cannot bypass contact-company protection
+      for (const unauthorizedCookie of [
+        repBCookie,
+        salesMgrCookie,
+        mktMgrCookie,
+        repACookie,
+      ]) {
+        const deniedMove = await apiRequest(
+          baseUrl,
+          `/api/contacts/${contactAId}`,
+          {
+            method: 'PUT',
+            cookie: unauthorizedCookie,
+            body: { companyId: String(companyB._id) },
+          }
+        );
+        assert.equal(deniedMove.status, 403);
+      }
+      assert.equal(
+        String((await Contact.findById(contactAId)).companyId),
+        String(companyA._id)
+      );
+
       assert.equal(
         (
           await apiRequest(baseUrl, `/api/contacts/${contactAId}`, {
