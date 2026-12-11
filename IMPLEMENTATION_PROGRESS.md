@@ -12,7 +12,7 @@
 - **Pending:** The task has not been completed yet.
 - **In Progress:** Work has started but is not complete.
 
-**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1–M6 are implemented, reviewed and merged.
+**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1–M8 are implemented, reviewed and merged.
 
 ---
 
@@ -371,91 +371,110 @@ The requirements and design decisions needed to start implementation are documen
 
 ## M7 — Campaign Management
 
-**Status:** Pending
+**Status:** Done
 
-**Objective:** Allow marketing managers to create campaigns and identify matching companies.
+**Objective:** Allow Marketing Managers to create campaigns, define target audiences and track campaign outcomes.
 
 ### Backend tasks
 
-1. Create campaign. — Pending
-2. Retrieve campaigns. — Pending
-3. Update campaigns. — Pending
-4. Manage campaign status. — Pending
-5. Implement dynamic target filters. — Pending
-6. Retrieve matching companies. — Pending
-7. Associate companies with campaigns. — Pending
-8. Prevent duplicate campaign-company associations. — Pending
-9. Calculate campaign performance metrics. — Metric definitions completed in M0; implementation Pending.
+1. Create campaign. — Done
+2. Retrieve campaigns. — Done
+3. Update campaigns. — Done
+4. Manage campaign status. — Done
+5. Implement dynamic target filters. — Done
+6. Retrieve matching companies. — Done
+7. Associate companies with campaigns. — Done
+8. Prevent duplicate campaign-company associations. — Done
+9. Calculate campaign performance metrics. — Done
 
 ### Targeting criteria
 
-1. Industry. — Defined in M0; implementation Pending.
-2. Location. — Defined in M0; implementation Pending.
-3. Company size. — Defined in M0; implementation Pending.
-4. Minimum intent score. — Defined in M0; implementation Pending.
+1. Industry. — Done
+2. Location. — Done
+3. Company size. — Done
+4. Minimum intent score. — Done (reuses M6 intent scores)
 
 ### Frontend tasks
 
-1. Campaign listing page. — Pending
-2. Create campaign form. — Pending
-3. Edit campaign form. — Pending
-4. Target audience configuration. — Pending
-5. Matching company listing. — Pending
-6. Campaign details page. — Pending
-7. Campaign performance display. — Pending
+1. Campaign listing page. — Done
+2. Create campaign form. — Done
+3. Edit campaign form. — Done
+4. Target audience configuration. — Done
+5. Matching company listing. — Done
+6. Campaign details page. — Done
+7. Campaign performance display. — Done
 
 ### Testing
 
-1. Campaign creation. — Pending
-2. Invalid filter validation. — Pending
-3. Dynamic company filtering. — Pending
-4. Duplicate association prevention. — Pending
-5. Campaign performance calculations. — Pending
-6. Role-based access. — Pending
+1. Campaign creation and validation. — Done
+2. Invalid filter validation. — Done
+3. Dynamic company filtering. — Done
+4. Duplicate association prevention. — Done
+5. Campaign performance calculations. — Done
+6. Role-based and cross-record access. — Done
 
-**Completion evidence required:** Marketing Managers can create campaigns, define audiences and view matching companies from database records.
+### M7 completion evidence
+
+- Campaign CRUD, status management, audience preview and targeting by industry, location, company size and minimum intent score are implemented.
+- Campaign-company associations reuse CampaignAccount, validate access to both records and prevent duplicates.
+- Campaign performance is calculated from associated companies and their related contacts, activities and leads; these are account-associated metrics, not externally attributed email/ad engagement.
+- Campaign listing, create/edit forms, audience preview, campaign detail, association management and performance UI are implemented.
+- Campaign schema adds the approved target company-size criterion; campaign statuses reuse the existing lifecycle values.
+- Backend campaign tests are included in the combined M7/M8 suite. Backend: 63 passed across 34 suites; frontend: 9 passed; demo ERP: 2 passed. Frontend lint/build and demo ERP lint/build reported successful by the implementation environment. These results were not independently rerun during this progress update.
+- Reviewed and merged through [PR #13](https://github.com/pranjal1101/ai/pull/13), merge commit `48725eac065b2708f68f3d56dd306e82c53af4b7`.
+
+**M7 result:** Campaign management, audience targeting, company associations, performance metrics and frontend workflows are implemented, reviewed and merged.
 
 ---
 
 ## M8 — Analytics Dashboard
 
-**Status:** Pending
+**Status:** Done
 
-**Objective:** Provide a centralized view of business performance.
+**Objective:** Provide a centralized, database-driven view of business performance with role-aware data visibility.
 
 ### Backend tasks
 
-1. Create `analyticsService.js` using MongoDB aggregation pipelines. — Pending
-2. Calculate total companies. — Pending
-3. Calculate total contacts. — Pending
-4. Calculate total leads. — Pending
-5. Calculate high-intent companies. — Pending
-6. Calculate active campaigns. — Pending
-7. Calculate converted leads. — Pending
-8. Calculate conversion rate. — Formula defined in M0; implementation Pending.
-9. Calculate revenue pipeline. — Formula defined in M0; implementation Pending.
+1. Create `analyticsService.js` using MongoDB aggregation pipelines. — Done
+2. Calculate total companies. — Done
+3. Calculate total contacts. — Done
+4. Calculate total leads. — Done
+5. Calculate high-intent companies. — Done
+6. Calculate active campaigns. — Done
+7. Calculate converted leads. — Done
+8. Calculate conversion rate. — Done
+9. Calculate revenue pipeline. — Done
 
 ### Frontend tasks
 
-1. Dashboard layout. — Pending
-2. Summary metric cards. — Pending
-3. Leads by status chart. — Pending
-4. Companies by industry chart. — Pending
-5. Monthly lead generation chart. — Pending
-6. Campaign performance chart. — Pending
-7. High-intent company list. — Pending
-8. Sales representative performance. — Pending
+1. Dashboard layout. — Done
+2. Summary metric cards. — Done
+3. Leads by status chart. — Done
+4. Companies by industry chart. — Done
+5. Monthly lead generation chart. — Done
+6. Campaign performance chart. — Done
+7. High-intent company list. — Done
+8. Sales representative performance. — Done
 
 ### Important requirements
 
-1. Use actual database records. — Requirement defined; enforcement Pending.
-2. Avoid hardcoded dashboard numbers. — Requirement defined; enforcement Pending.
-3. Respect user permissions. — Requirement defined; enforcement Pending.
-4. Optimize aggregation queries. — Pending
-5. Handle empty datasets. — Requirement defined; implementation Pending.
-6. Support appropriate loading and error states. — Pending
+1. Use actual database records. — Done
+2. Avoid hardcoded dashboard numbers. — Done
+3. Respect user permissions in backend aggregation scopes. — Done
+4. Optimize aggregation queries. — Done (MongoDB aggregation pipelines and scoped queries)
+5. Handle empty datasets. — Done
+6. Support appropriate loading and error states. — Done
 
-**Completion evidence required:** Dashboard metrics and visualizations use real records and respect user data scope.
+### M8 completion evidence
+
+- Dashboard summary metrics and six required visualizations are backed by MongoDB records and aggregation pipelines.
+- Role-aware scopes are implemented for Admin, Sales Representative and Marketing Manager. Sales Manager analytics fail closed until an explicit team/representative mapping exists; no organizational mapping fields were invented.
+- High-intent company results reuse M6 intent scoring; campaign performance reuses M7 campaign calculations.
+- Frontend dashboard includes summary cards, charts, high-intent company list, refresh behavior and loading/error/empty states.
+- Backend analytics tests are included in the combined M7/M8 suite. Backend: 63 passed across 34 suites; frontend: 9 passed; demo ERP: 2 passed. Frontend lint/build and demo ERP lint/build reported successful by the implementation environment. These results were not independently rerun during this progress update.
+- Reviewed and merged through [PR #13](https://github.com/pranjal1101/ai/pull/13), merge commit `48725eac065b2708f68f3d56dd306e82c53af4b7`.
+
+**M8 result:** Database-backed analytics, six visualizations, role-aware aggregation scopes and dashboard UI are implemented, reviewed and merged.
 
 ---
 
@@ -645,11 +664,11 @@ The requirements and design decisions needed to start implementation are documen
 - M3: Complete (authentication, authorization and record-level permissions).
 - M4: Complete (Companies, Contacts, Leads and relationship integrity).
 - M5: Complete (website activity tracking and demo ERP integration).
-- M7–M11: Pending.
+- M7: Complete (Campaign Management).\n- M8: Complete (Analytics Dashboard).\n- M9–M11: Pending.
 - M12: Pending and optional.
-- Application source code: M1–M6 implemented, reviewed and merged; M7 onward pending.
-- Automated tests: M2 backend (29/29), M3 backend (41/41) and frontend (3/3), M4 backend (45/45) and frontend (6/6), M5 backend (50/50), frontend (7/7) and demo ERP (2/2), M6 backend (59/59), frontend (8/8) and demo ERP (2/2) reported passing.
+- Application source code: M1–M8 implemented, reviewed and merged; M9 onward pending.
+- Automated tests: M2 backend (29/29), M3 backend (41/41) and frontend (3/3), M4 backend (45/45) and frontend (6/6), M5 backend (50/50), frontend (7/7) and demo ERP (2/2), M6 backend (59/59), frontend (8/8) and demo ERP (2/2), M7–M8 combined backend (63/63), frontend (9/9) and demo ERP (2/2) reported passing.
 - `ARCHITECTURE.md`: Not changed.
 - `IMPLEMENTATION_PLAN.md`: Not changed.
 
-**Next modules:** M7 — Campaign Management and M8 — Analytics Dashboard.
+**Next module batch:** M9 — Tasks and Notifications.
