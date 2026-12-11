@@ -12,7 +12,7 @@
 - **Pending:** The task has not been completed yet.
 - **In Progress:** Work has started but is not complete.
 
-**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1–M4 are implemented, reviewed and merged. M5 — Website Activity Tracking is the next milestone.
+**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1–M5 are implemented, reviewed and merged. M6 — Buying Intent Scoring Engine is the next milestone.
 
 ---
 
@@ -256,18 +256,18 @@ The requirements and design decisions needed to start implementation are documen
 
 ## M5 — Website Activity Tracking
 
-**Status:** Pending
+**Status:** Done
 
 **Objective:** Capture visitor interactions from the demonstration ERP website.
 
 ### Backend tasks
 
 1. Define the activity event schema. — Defined in M0; implementation Pending.
-2. Create the activity API. — Pending
-3. Implement event validation. — Pending
-4. Implement activity persistence. — Pending
-5. Add event timestamps. — Pending
-6. Implement duplicate-event protection using idempotency keys. — Pending
+2. Create the activity API. — Done
+3. Implement event validation. — Done
+4. Implement activity persistence. — Done
+5. Add event timestamps. — Done
+6. Implement duplicate-event protection using idempotency keys. — Done
 7. Associate accepted events with the appropriate demonstration company identity. — Flow defined in M0; implementation Pending.
 
 ### Supported events
@@ -281,21 +281,30 @@ The requirements and design decisions needed to start implementation are documen
 
 ### ERP website tasks
 
-1. Create or configure the demonstration website. — Pending
-2. Integrate the activity tracking API. — Pending
-3. Generate visitor and session identifiers. — Pending
-4. Submit events when supported actions occur. — Pending
-5. Handle API failures without breaking normal website interactions. — Pending
+1. Create or configure the demonstration website. — Done
+2. Integrate the activity tracking API. — Done
+3. Generate visitor and session identifiers. — Done
+4. Submit events when supported actions occur. — Done
+5. Handle API failures without breaking normal website interactions. — Done
 
 ### Testing
 
-1. Verify each event type. — Pending
-2. Verify invalid event rejection. — Pending
-3. Verify duplicate event protection. — Pending
-4. Verify correct company association. — Pending
-5. Verify activity timestamps. — Pending
+1. Verify each event type. — Done
+2. Verify invalid event rejection. — Done
+3. Verify duplicate event protection. — Done
+4. Verify correct company association. — Done
+5. Verify activity timestamps. — Done
 
-**Completion evidence required:** Supported interactions are recorded and associated with the intended demonstration company.
+### M5 completion evidence
+- Public activity ingestion validates the six supported event types, verifies server-issued company session tokens, uses server timestamps and protects against duplicate events with idempotency keys.
+- The separate demo ERP website records visitor/session activity for homepage, product, pricing, brochure and contact-form interactions; tracking failures do not break normal website interactions.
+- Authenticated company activity history and the Company detail activity UI are implemented with record-level authorization.
+- Stable demo-company identity is enforced through a unique partial `demoKey` index. Seeder, listing, token issuance and activity validation resolve companies by `demoKey`, not display name; CRM create/update cannot forge or alter it.
+- Regression tests cover duplicate event handling, invalid tokens/payloads, authorization, duplicate company names, repeated seeding, company renames and correct activity association.
+- Backend tests: 50 passed across 29 suites. Frontend tests: 7 passed. Demo ERP tests: 2 passed. Frontend and demo ERP lint/build checks passed. Results were reported by the implementation environment and were not independently rerun during this progress update.
+- Reviewed and merged through [PR #11](https://github.com/pranjal1101/ai/pull/11), merge commit `11597704271fce3c0a2df50ca86e56d585ad0709`.
+
+**M5 result:** Website activity tracking, demo ERP integration, authenticated activity history, stable demo-company identity and regression verification are implemented, reviewed and merged.
 
 ---
 
@@ -627,11 +636,12 @@ The requirements and design decisions needed to start implementation are documen
 - M2: Complete (database connection, backend infrastructure, nine initial models and regression verification).
 - M3: Complete (authentication, authorization and record-level permissions).
 - M4: Complete (Companies, Contacts, Leads and relationship integrity).
-- M5–M11: Pending.
+- M5: Complete (website activity tracking and demo ERP integration).
+- M6–M11: Pending.
 - M12: Pending and optional.
-- Application source code: M1–M4 implemented, reviewed and merged; M5 onward pending.
-- Automated tests: M2 backend (29/29), M3 backend (41/41) and frontend (3/3), M4 backend (45/45) and frontend (6/6) reported passing.
+- Application source code: M1–M5 implemented, reviewed and merged; M6 onward pending.
+- Automated tests: M2 backend (29/29), M3 backend (41/41) and frontend (3/3), M4 backend (45/45) and frontend (6/6), M5 backend (50/50), frontend (7/7) and demo ERP (2/2) reported passing.
 - `ARCHITECTURE.md`: Not changed.
 - `IMPLEMENTATION_PLAN.md`: Not changed.
 
-**Next module:** M5 — Website Activity Tracking.
+**Next module:** M6 — Buying Intent Scoring Engine.
