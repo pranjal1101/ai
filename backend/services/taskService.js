@@ -16,10 +16,7 @@ import {
   parsePagination,
   parseSort,
 } from '../utils/queryOptions.js';
-import {
-  checkApproachingTaskFollowUps,
-  notifyFollowUpApproaching,
-} from './notificationService.js';
+import { notifyFollowUpApproaching } from './notificationService.js';
 
 const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
 const ELIGIBLE_TASK_ASSIGNEE_ROLES = ['Sales Representative', 'Admin'];
@@ -374,10 +371,6 @@ export async function listTasks(user, query = {}) {
       pagination: buildPaginationMeta({ page, limit, total: 0 }),
     };
   }
-
-  await checkApproachingTaskFollowUps({
-    userId: user.role === 'Sales Representative' ? user.id : undefined,
-  });
 
   const [items, total] = await Promise.all([
     Task.find(filter)

@@ -487,6 +487,14 @@ export function upsertDedupedNotification(list = [], incoming) {
   });
 }
 
+export function extractUserId(user) {
+  if (!user) {
+    return null;
+  }
+  const raw = user.id || user._id;
+  return raw ? String(raw) : null;
+}
+
 export function extractSocketBaseUrl(apiBaseUrl = '') {
   const raw = String(apiBaseUrl || '').trim();
   if (!raw || raw.startsWith('/')) {

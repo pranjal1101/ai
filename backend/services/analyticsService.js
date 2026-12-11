@@ -311,15 +311,23 @@ export async function getDashboardAnalytics(user, options = {}) {
       ])
     : Promise.resolve([{ summary: [], byStatus: [], monthly: [], byRep: [] }]);
 
+  const MAX_ANALYTICS_CAMPAIGNS = 50;
+
   const campaignAggregationPromise = scope.campaignMatch
-    ? Campaign.find(scope.campaignMatch).sort({ createdAt: -1 }).lean()
-    : Promise.resolve([]);
+    ? Promise.all([
+        Campaign.countDocuments({ ...scope.campaignMatch, status: 'Active' }),
+        Campaign.find(scope.campaignMatch)
+          .sort({ createdAt: -1 })
+          .limit(MAX_ANALYTICS_CAMPAIGNS)
+          .lean(),
+      ])
+    : Promise.resolve([0, []]);
 
   const [
     [companyFacetRows, highIntentCompaniesList],
     totalContacts,
     leadFacetRows,
-    scopedCampaigns,
+    [activeCampaigns, scopedCampaigns],
   ] = await Promise.all([
     companyAggregationPromise,
     contactCountPromise,
@@ -365,9 +373,6 @@ export async function getDashboardAnalytics(user, options = {}) {
         : Number(((rep.convertedLeads / rep.totalAssignedLeads) * 100).toFixed(1)),
   }));
 
-  const activeCampaigns = scopedCampaigns.filter(
-    (c) => c.status === 'Active'
-  ).length;
   const campaignPerformance = scope.canViewCampaigns
     ? await calculateCampaignPerformanceList(scopedCampaigns)
     : [];

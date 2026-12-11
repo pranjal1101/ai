@@ -315,42 +315,60 @@ export async function checkApproachingTaskFollowUps({
   userId,
   referenceTime = new Date(),
   windowHours = TASK_FOLLOWUP_WINDOW_HOURS,
+  batchSize = 25,
 } = {}) {
   const refMs = new Date(referenceTime).getTime();
   if (!Number.isFinite(refMs)) {
     return [];
   }
 
+  const boundedBatchSize = Math.min(
+    100,
+    Math.max(1, Number.isInteger(batchSize) ? batchSize : 25)
+  );
   const pastGrace = new Date(refMs - 24 * MS_PER_HOUR);
   const upcomingCutoff = new Date(refMs + windowHours * MS_PER_HOUR);
 
-  const filter = {
+  const baseFilter = {
     status: { $ne: 'Completed' },
     dueDate: { $gte: pastGrace, $lte: upcomingCutoff },
   };
   if (userId && mongoose.isValidObjectId(userId)) {
-    filter.assignedTo = userId;
-  }
-
-  const approachingTasks = await Task.find(filter)
-    .select('_id title assignedTo dueDate status')
-    .lean();
-
-  if (approachingTasks.length === 0) {
-    return [];
+    baseFilter.assignedTo = userId;
   }
 
   const results = [];
-  const BATCH_SIZE = 25;
-  for (let i = 0; i < approachingTasks.length; i += BATCH_SIZE) {
-    const batch = approachingTasks.slice(i, i + BATCH_SIZE);
+  let lastId = null;
+
+  while (true) {
+    const batchFilter = lastId
+      ? { ...baseFilter, _id: { $gt: lastId } }
+      : baseFilter;
+
+    const batch = await Task.find(batchFilter)
+      .sort({ _id: 1 })
+      .limit(boundedBatchSize)
+      .select('_id title assignedTo dueDate status')
+      .lean();
+
+    if (batch.length === 0) {
+      break;
+    }
+
+    lastId = batch[batch.length - 1]._id;
+
     const batchResults = await Promise.all(
       batch.map((task) =>
         notifyFollowUpApproaching({ task, referenceTime, windowHours })
       )
     );
     results.push(...batchResults.flat());
+
+    if (batch.length < boundedBatchSize) {
+      break;
+    }
   }
+
   return results;
 }
 

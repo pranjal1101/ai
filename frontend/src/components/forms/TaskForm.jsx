@@ -86,7 +86,7 @@ export default function TaskForm({
 
   async function handleSubmit(event) {
     event.preventDefault();
-    const errors = validateTaskForm(form);
+    const errors = validateTaskForm(form, { requireAssignee: showAssigneeField });
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       return;
@@ -179,7 +179,7 @@ export default function TaskForm({
         {showAssigneeField && (
           <div className="mp-field">
             <label className="mp-label" htmlFor="task-assignee">
-              Assignee
+              Assignee *
             </label>
             <select
               id="task-assignee"
@@ -189,7 +189,7 @@ export default function TaskForm({
               onChange={handleChange}
               disabled={isSubmitting}
             >
-              <option value="">Default (current user)</option>
+              <option value="">Select an assignee...</option>
               {assignees.map((assignee) => (
                 <option key={assignee._id} value={assignee._id}>
                   {assignee.name} ({assignee.role})

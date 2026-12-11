@@ -1028,5 +1028,32 @@ describe('Phase 9 Task & Notification Management (M9)', () => {
         });
       }
     });
+
+    it('processes approaching follow-up tasks across bounded keyset batches without skipping or duplicating items', async () => {
+      const dueWithinWindow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+      const batchDocs = [];
+      for (let i = 1; i <= 30; i += 1) {
+        batchDocs.push({
+          title: `Keyset Task ${i}`,
+          assignedTo: repA._id,
+          dueDate: dueWithinWindow,
+          status: 'Pending',
+        });
+      }
+      await Task.insertMany(batchDocs);
+
+      const firstRun = await checkApproachingTaskFollowUps({ batchSize: 10 });
+      assert.equal(firstRun.length, 30);
+      assert.equal(firstRun.filter((entry) => entry.created).length, 30);
+
+      const secondRun = await checkApproachingTaskFollowUps({ batchSize: 10 });
+      assert.equal(secondRun.filter((entry) => entry.created).length, 0);
+
+      const storedCount = await Notification.countDocuments({
+        userId: repA._id,
+        type: 'follow_up_due',
+      });
+      assert.equal(storedCount, 30);
+    });
   });
 });

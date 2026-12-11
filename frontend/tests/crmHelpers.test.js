@@ -8,6 +8,7 @@ import {
   CAMPAIGN_STATUSES,
   extractApiErrorMessage,
   extractSocketBaseUrl,
+  extractUserId,
   formatActivityEventLabel,
   formatActivityMetadataSummary,
   formatCurrencyUsd,
@@ -406,6 +407,9 @@ describe('Frontend M4 CRM helpers and validators', () => {
       'http://localhost:5000'
     );
     assert.equal(extractSocketBaseUrl('/api'), undefined);
+    assert.equal(extractUserId({ id: 'u-auth-1', role: 'Admin' }), 'u-auth-1');
+    assert.equal(extractUserId({ _id: 'u-db-2', role: 'Admin' }), 'u-db-2');
+    assert.equal(extractUserId(null), null);
 
     const existing = [
       {

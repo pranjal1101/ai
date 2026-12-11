@@ -16,12 +16,14 @@ import {
 } from '../services/notificationService';
 import {
   extractSocketBaseUrl,
+  extractUserId,
   upsertDedupedNotification,
 } from '../utils/crmHelpers';
 
 const NotificationContext = createContext(null);
 
 const INITIAL_STATE = {
+  ownerId: null,
   items: [],
   unreadCount: 0,
   isLoading: false,
@@ -33,29 +35,46 @@ export function NotificationProvider({ children }) {
   const [state, setState] = useState(INITIAL_STATE);
   const [socketStatus, setSocketStatus] = useState('disconnected');
   const activeUserIdRef = useRef(null);
+  const currentUserId = isAuthenticated ? extractUserId(user) : null;
 
-  const loadNotifications = useCallback(async (params = { limit: 50 }) => {
-    setState((prev) => ({ ...prev, isLoading: true, error: '' }));
-    try {
-      const response = await fetchNotifications(params);
-      const data = response.data || {};
-      setState({
-        items: Array.isArray(data.items) ? data.items : [],
-        unreadCount: Number(data.unreadCount || 0),
-        isLoading: false,
+  const loadNotifications = useCallback(
+    async (params = { limit: 50 }) => {
+      if (!currentUserId) {
+        return { items: [], unreadCount: 0 };
+      }
+      setState((prev) => ({
+        ...prev,
+        ownerId: currentUserId,
+        isLoading: true,
         error: '',
-      });
-      return data;
-    } catch (err) {
-      const message =
-        err.response?.data?.message || 'Unable to load notifications.';
-      setState((prev) => ({ ...prev, isLoading: false, error: message }));
-      throw err;
-    }
-  }, []);
+      }));
+      try {
+        const response = await fetchNotifications(params);
+        const data = response.data || {};
+        setState({
+          ownerId: currentUserId,
+          items: Array.isArray(data.items) ? data.items : [],
+          unreadCount: Number(data.unreadCount || 0),
+          isLoading: false,
+          error: '',
+        });
+        return data;
+      } catch (err) {
+        const message =
+          err.response?.data?.message || 'Unable to load notifications.';
+        setState((prev) => ({
+          ...prev,
+          ownerId: currentUserId,
+          isLoading: false,
+          error: message,
+        }));
+        throw err;
+      }
+    },
+    [currentUserId]
+  );
 
   useEffect(() => {
-    const currentUserId = user?._id ? String(user._id) : null;
     activeUserIdRef.current = currentUserId;
 
     if (!isAuthenticated || !currentUserId) {
@@ -72,6 +91,7 @@ export function NotificationProvider({ children }) {
           }
           const data = response.data || {};
           setState({
+            ownerId: currentUserId,
             items: Array.isArray(data.items) ? data.items : [],
             unreadCount: Number(data.unreadCount || 0),
             isLoading: false,
@@ -84,6 +104,7 @@ export function NotificationProvider({ children }) {
           }
           setState((prev) => ({
             ...prev,
+            ownerId: currentUserId,
             isLoading: false,
             error:
               err.response?.data?.message || 'Unable to load notifications.',
@@ -128,16 +149,20 @@ export function NotificationProvider({ children }) {
         return;
       }
       setState((prev) => {
-        const exists = prev.items.find(
+        const baseItems = prev.ownerId === currentUserId ? prev.items : [];
+        const baseUnread =
+          prev.ownerId === currentUserId ? prev.unreadCount : 0;
+        const exists = baseItems.find(
           (item) => String(item._id) === String(payload._id)
         );
-        const nextItems = upsertDedupedNotification(prev.items, payload);
-        let nextUnreadCount = prev.unreadCount;
+        const nextItems = upsertDedupedNotification(baseItems, payload);
+        let nextUnreadCount = baseUnread;
         if (!exists && !payload.isRead) {
           nextUnreadCount += 1;
         }
         return {
           ...prev,
+          ownerId: currentUserId,
           items: nextItems,
           unreadCount: nextUnreadCount,
         };
@@ -149,7 +174,7 @@ export function NotificationProvider({ children }) {
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [isAuthenticated, user?._id]);
+  }, [isAuthenticated, currentUserId]);
 
   const markAsRead = useCallback(async (notificationId) => {
     const response = await markNotificationAsRead(notificationId);
@@ -179,18 +204,21 @@ export function NotificationProvider({ children }) {
     return response.data;
   }, []);
 
+  const isSameOwner = Boolean(currentUserId && state.ownerId === currentUserId);
+
   const value = useMemo(
     () => ({
-      notifications: isAuthenticated ? state.items : [],
-      unreadCount: isAuthenticated ? state.unreadCount : 0,
-      isLoading: isAuthenticated ? state.isLoading : false,
-      error: isAuthenticated ? state.error : '',
+      notifications: isSameOwner ? state.items : [],
+      unreadCount: isSameOwner ? state.unreadCount : 0,
+      isLoading: isSameOwner ? state.isLoading : false,
+      error: isSameOwner ? state.error : '',
       socketStatus: isAuthenticated ? socketStatus : 'disconnected',
       refreshNotifications: loadNotifications,
       markAsRead,
       markAllRead,
     }),
     [
+      isSameOwner,
       isAuthenticated,
       state.items,
       state.unreadCount,

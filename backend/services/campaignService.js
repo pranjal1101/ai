@@ -333,13 +333,205 @@ export async function calculateCampaignPerformance(campaign) {
 }
 
 /**
- * Compute campaign performance across multiple campaigns cleanly (reused by M8 dashboard).
+ * Compute campaign performance across multiple campaigns using batched MongoDB aggregations
+ * instead of 4N separate per-campaign queries.
  */
 export async function calculateCampaignPerformanceList(campaigns = []) {
   if (!Array.isArray(campaigns) || campaigns.length === 0) {
     return [];
   }
-  return Promise.all(campaigns.map((campaign) => calculateCampaignPerformance(campaign)));
+
+  const campaignIds = campaigns.map((c) => new mongoose.Types.ObjectId(c._id));
+  const accountRows = await CampaignAccount.aggregate([
+    { $match: { campaignId: { $in: campaignIds } } },
+    { $group: { _id: '$campaignId', companyIds: { $addToSet: '$companyId' } } },
+  ]);
+
+  const companyIdsByCampaign = new Map(
+    accountRows.map((row) => [String(row._id), row.companyIds || []])
+  );
+
+  const unionCompanyMap = new Map();
+  for (const companyIds of companyIdsByCampaign.values()) {
+    for (const companyId of companyIds) {
+      unionCompanyMap.set(String(companyId), companyId);
+    }
+  }
+  const unionCompanyIds = Array.from(unionCompanyMap.values());
+
+  if (unionCompanyIds.length === 0) {
+    return campaigns.map((campaign) => ({
+      campaignId: String(campaign._id),
+      name: campaign.name,
+      status: campaign.status || 'Draft',
+      totalTargetedCompanies: 0,
+      totalContactsTargeted: 0,
+      enquiriesCount: 0,
+      totalLeads: 0,
+      convertedLeadsCount: 0,
+      conversionRate: 0,
+      openRevenuePipeline: 0,
+    }));
+  }
+
+  const contactRows = await Contact.aggregate([
+    { $match: { companyId: { $in: unionCompanyIds } } },
+    { $group: { _id: '$companyId', count: { $sum: 1 } } },
+  ]);
+  const contactCountByCompany = new Map(
+    contactRows.map((row) => [String(row._id), row.count])
+  );
+
+  // Batch unwindowed campaigns (no startDate and no endDate) into one Activity + Lead aggregation
+  const hasUnwindowed = campaigns.some(
+    (c) => !c.startDate && !c.endDate && (companyIdsByCampaign.get(String(c._id))?.length || 0) > 0
+  );
+
+  const [unwindowedActivities, unwindowedLeads] = hasUnwindowed
+    ? await Promise.all([
+        Activity.aggregate([
+          {
+            $match: {
+              companyId: { $in: unionCompanyIds },
+              eventType: 'contact_form_submission',
+            },
+          },
+          { $group: { _id: '$companyId', count: { $sum: 1 } } },
+        ]),
+        Lead.aggregate([
+          { $match: { companyId: { $in: unionCompanyIds } } },
+          {
+            $group: {
+              _id: '$companyId',
+              totalLeads: { $sum: 1 },
+              convertedLeadsCount: {
+                $sum: { $cond: [{ $eq: ['$status', 'Converted'] }, 1, 0] },
+              },
+              openRevenuePipeline: {
+                $sum: {
+                  $cond: [
+                    { $in: ['$status', ['Converted', 'Lost']] },
+                    0,
+                    { $ifNull: ['$estimatedValue', 0] },
+                  ],
+                },
+              },
+            },
+          },
+        ]),
+      ])
+    : [[], []];
+
+  const unwindowedActivityByCompany = new Map(
+    unwindowedActivities.map((row) => [String(row._id), row.count])
+  );
+  const unwindowedLeadByCompany = new Map(
+    unwindowedLeads.map((row) => [String(row._id), row])
+  );
+
+  return Promise.all(
+    campaigns.map(async (campaign) => {
+      const companyIds = companyIdsByCampaign.get(String(campaign._id)) || [];
+      if (companyIds.length === 0) {
+        return {
+          campaignId: String(campaign._id),
+          name: campaign.name,
+          status: campaign.status || 'Draft',
+          totalTargetedCompanies: 0,
+          totalContactsTargeted: 0,
+          enquiriesCount: 0,
+          totalLeads: 0,
+          convertedLeadsCount: 0,
+          conversionRate: 0,
+          openRevenuePipeline: 0,
+        };
+      }
+
+      const companyIdKeys = companyIds.map((id) => String(id));
+      const totalContactsTargeted = companyIdKeys.reduce(
+        (sum, idKey) => sum + (contactCountByCompany.get(idKey) || 0),
+        0
+      );
+
+      let enquiriesCount = 0;
+      let totalLeads = 0;
+      let convertedLeadsCount = 0;
+      let openRevenuePipeline = 0;
+
+      if (!campaign.startDate && !campaign.endDate) {
+        for (const idKey of companyIdKeys) {
+          enquiriesCount += unwindowedActivityByCompany.get(idKey) || 0;
+          const leadStat = unwindowedLeadByCompany.get(idKey);
+          if (leadStat) {
+            totalLeads += leadStat.totalLeads || 0;
+            convertedLeadsCount += leadStat.convertedLeadsCount || 0;
+            openRevenuePipeline += leadStat.openRevenuePipeline || 0;
+          }
+        }
+      } else {
+        const [activityStats, leadStats] = await Promise.all([
+          Activity.aggregate([
+            {
+              $match: {
+                companyId: { $in: companyIds },
+                eventType: 'contact_form_submission',
+                ...buildDateWindowMatch('timestamp', campaign),
+              },
+            },
+            { $count: 'count' },
+          ]),
+          Lead.aggregate([
+            {
+              $match: {
+                companyId: { $in: companyIds },
+                ...buildDateWindowMatch('createdAt', campaign),
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                totalLeads: { $sum: 1 },
+                convertedLeadsCount: {
+                  $sum: { $cond: [{ $eq: ['$status', 'Converted'] }, 1, 0] },
+                },
+                openRevenuePipeline: {
+                  $sum: {
+                    $cond: [
+                      { $in: ['$status', ['Converted', 'Lost']] },
+                      0,
+                      { $ifNull: ['$estimatedValue', 0] },
+                    ],
+                  },
+                },
+              },
+            },
+          ]),
+        ]);
+        enquiriesCount = activityStats[0]?.count || 0;
+        totalLeads = leadStats[0]?.totalLeads || 0;
+        convertedLeadsCount = leadStats[0]?.convertedLeadsCount || 0;
+        openRevenuePipeline = leadStats[0]?.openRevenuePipeline || 0;
+      }
+
+      const conversionRate =
+        totalLeads === 0
+          ? 0
+          : Number(((convertedLeadsCount / totalLeads) * 100).toFixed(1));
+
+      return {
+        campaignId: String(campaign._id),
+        name: campaign.name,
+        status: campaign.status || 'Draft',
+        totalTargetedCompanies: companyIds.length,
+        totalContactsTargeted,
+        enquiriesCount,
+        totalLeads,
+        convertedLeadsCount,
+        conversionRate,
+        openRevenuePipeline,
+      };
+    })
+  );
 }
 
 export async function createCampaign(user, payload) {
