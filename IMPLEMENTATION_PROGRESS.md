@@ -12,7 +12,7 @@
 - **Pending:** The task has not been completed yet.
 - **In Progress:** Work has started but is not complete.
 
-**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1–M5 are implemented, reviewed and merged. M6 — Buying Intent Scoring Engine is the next milestone.
+**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1–M6 are implemented, reviewed and merged.
 
 ---
 
@@ -310,54 +310,62 @@ The requirements and design decisions needed to start implementation are documen
 
 ## M6 — Buying Intent Scoring Engine
 
-**Status:** Pending
+**Status:** Done
 
 **Objective:** Convert recorded website activity into company-level buying intent scores.
 
 ### Backend tasks
 
-1. Create `intentScoringService.js`. — Pending
-2. Define activity weights. — Defined in M0; implementation Pending.
-3. Implement activity aggregation. — Pending
-4. Implement score normalization. — Formula defined in M0; implementation Pending.
-5. Implement intent classification. — Thresholds defined in M0; implementation Pending.
-6. Update the company intent score. — Pending
-7. Implement score recalculation. — Pending
-8. Add duplicate-event safeguards. — Rules defined in M0; implementation Pending.
-9. Expose score breakdown through the company API. — Pending
+1. Create `intentScoringService.js`. — Done
+2. Define activity weights. — Defined in M0; implementation Done.
+3. Implement activity aggregation. — Done
+4. Implement score normalization. — Formula defined in M0; implementation Done.
+5. Implement intent classification. — Thresholds defined in M0; implementation Done.
+6. Update the company intent score. — Done
+7. Implement score recalculation. — Done
+8. Add duplicate-event safeguards. — Rules defined in M0; implementation Done.
+9. Expose score breakdown through the company API. — Done
 
 ### Initial scoring rules
 
-1. Homepage visit: +5. — Defined in M0; implementation Pending.
-2. Product page visit: +10. — Defined in M0; implementation Pending.
-3. Pricing page visit: +20. — Defined in M0; implementation Pending.
-4. Brochure download: +15. — Defined in M0; implementation Pending.
-5. Contact form submission: +30. — Defined in M0; implementation Pending.
-6. Repeated visit: +10. — Defined in M0; implementation Pending.
+1. Homepage visit: +5. — Defined in M0; implementation Done.
+2. Product page visit: +10. — Defined in M0; implementation Done.
+3. Pricing page visit: +20. — Defined in M0; implementation Done.
+4. Brochure download: +15. — Defined in M0; implementation Done.
+5. Contact form submission: +30. — Defined in M0; implementation Done.
+6. Repeated visit: +10. — Defined in M0; implementation Done.
 
 ### Intent classification
 
-1. Score 0–39: Low. — Defined in M0; implementation Pending.
-2. Score 40–69: Medium. — Defined in M0; implementation Pending.
-3. Score 70–100: High. — Defined in M0; implementation Pending.
+1. Score 0–39: Low. — Defined in M0; implementation Done.
+2. Score 40–69: Medium. — Defined in M0; implementation Done.
+3. Score 70–100: High. — Defined in M0; implementation Done.
 
 ### Frontend tasks
 
-1. Display intent score. — Pending
-2. Display intent classification. — Pending
-3. Display activity history. — Pending4. Display score breakdown. — Pending
-5. Add intent filters to company listing. — Pending
+1. Display intent score. — Done
+2. Display intent classification. — Done
+3. Display activity history. — Done4. Display score breakdown. — Done
+5. Add intent filters to company listing. — Done
 
 ### Testing
 
-1. Verify each activity weight. — Pending
-2. Verify normalization boundaries. — Pending
-3. Verify classification boundaries. — Pending
-4. Verify repeated events. — Pending
-5. Verify recalculation consistency. — Pending
-6. Verify that the final score remains between 0 and 100. — Pending
+1. Verify each activity weight. — Done
+2. Verify normalization boundaries. — Done
+3. Verify classification boundaries. — Done
+4. Verify repeated events. — Done
+5. Verify recalculation consistency. — Done
+6. Verify that the final score remains between 0 and 100. — Done
 
-**Completion evidence required:** Scores are deterministically calculated from accepted activity records and displayed correctly.
+### M6 completion evidence
+- Deterministic rolling 30-day scoring uses the approved event weights, score cap, classifications and distinct-session repeated-visit rules.
+- Score refresh is integrated with activity ingestion/retries and company listing filters; bounded keyset batches and stale-write protection prevent unbounded loads and stale score overwrites.
+- Authorized score breakdown and Admin-only recalculation endpoints are implemented; company listing and detail pages display scores, classifications, filters and breakdowns.
+- Regression coverage includes score boundaries, repeat caps, idempotency, aging, scoped refresh, multi-batch processing and concurrent stale-write protection.
+- Backend tests: 59 passed across 32 suites; frontend: 8 passed; demo ERP: 2 passed. Lint and production builds reported successful by the implementation environment; not independently rerun during this progress update.
+- Reviewed and merged through [PR #12](https://github.com/pranjal1101/ai/pull/12), merge commit `3d105359b3836426260f6a96e3f040135dab8f23`.
+
+**M6 result:** Buying intent scoring, company score UI, refresh safeguards and regression verification are implemented, reviewed and merged.
 
 ---
 
@@ -637,11 +645,11 @@ The requirements and design decisions needed to start implementation are documen
 - M3: Complete (authentication, authorization and record-level permissions).
 - M4: Complete (Companies, Contacts, Leads and relationship integrity).
 - M5: Complete (website activity tracking and demo ERP integration).
-- M6–M11: Pending.
+- M7–M11: Pending.
 - M12: Pending and optional.
-- Application source code: M1–M5 implemented, reviewed and merged; M6 onward pending.
-- Automated tests: M2 backend (29/29), M3 backend (41/41) and frontend (3/3), M4 backend (45/45) and frontend (6/6), M5 backend (50/50), frontend (7/7) and demo ERP (2/2) reported passing.
+- Application source code: M1–M6 implemented, reviewed and merged; M7 onward pending.
+- Automated tests: M2 backend (29/29), M3 backend (41/41) and frontend (3/3), M4 backend (45/45) and frontend (6/6), M5 backend (50/50), frontend (7/7) and demo ERP (2/2), M6 backend (59/59), frontend (8/8) and demo ERP (2/2) reported passing.
 - `ARCHITECTURE.md`: Not changed.
 - `IMPLEMENTATION_PLAN.md`: Not changed.
 
-**Next module:** M6 — Buying Intent Scoring Engine.
+**Next modules:** M7 — Campaign Management and M8 — Analytics Dashboard.
