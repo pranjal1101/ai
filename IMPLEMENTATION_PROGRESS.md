@@ -12,7 +12,7 @@
 - **Pending:** The task has not been completed yet.
 - **In Progress:** Work has started but is not complete.
 
-**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1 and M2 are implemented, reviewed and merged. M3 authentication and authorization is the next milestone.
+**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1–M4 are implemented, reviewed and merged. M5 — Website Activity Tracking is the next milestone.
 
 ---
 
@@ -108,170 +108,149 @@ The requirements and design decisions needed to start implementation are documen
 - Environment examples were added; secrets, `node_modules` and build output were not tracked.
 - These runtime checks were reported by the implementation environment and were not independently rerun during this progress update.
 
-**M1 result:** Project initialization and environment setup are implemented, reviewed and merged through PR #5. M2 database and backend foundation is now complete; M3 is next.
+**M1 result:** Project initialization and environment setup are implemented, reviewed and merged through PR #5.
 
 ---
 
 ## M2 — Database and Backend Foundation
-
-**Status:** Pending
-
-**Objective:** Establish the database connection and ## M2 — Database and Backend Foundation
 
 **Status:** Done
 
 **Objective:** Establish the MongoDB connection and reusable backend infrastructure.
 
 ### Database configuration
-
 1. Configure MongoDB connection. — Done
-2. Implement database connection handling. — Done
-3. Configure connection failure handling. — Done
-4. Create initial Mongoose schemas. — Done
+2. Implement database connection handling and startup failure handling. — Done
+3. Create initial Mongoose schemas. — Done
 
 ### Backend infrastructure
-
-1. Configure Express middleware. — Done
-2. Configure JSON request parsing. — Done
-3. Configure CORS. — Done
-4. Create centralized error handling. — Done
-5. Create reusable asynchronous error handling. — Done
-6. Create a consistent API response structure. — Done
-7. Implement request validation. — Done
-8. Configure API route registration. — Done
+1. Configure Express middleware, JSON parsing and CORS. — Done
+2. Create centralized error handling. — Done
+3. Create reusable asynchronous error handling. — Done
+4. Create a consistent API response structure. — Done
+5. Implement request validation. — Done
+6. Configure API route registration. — Done
 
 ### Initial database models
-
-1. User model. — Done
-2. Company model. — Done
-3. Contact model. — Done
-4. Lead model. — Done
-5. Activity model. — Done
-6. Campaign model. — Done
-7. CampaignAccount model. — Done
-8. Task model. — Done
-9. Notification model. — Done
+1. User. — Done
+2. Company. — Done
+3. Contact. — Done
+4. Lead. — Done
+5. Activity. — Done
+6. Campaign. — Done
+7. CampaignAccount. — Done
+8. Task. — Done
+9. Notification. — Done
 
 ### M2 completion evidence
-
-- MongoDB connection is established before the HTTP server starts.
-- Missing or unreachable MongoDB configuration causes a clear startup failure.
-- Graceful shutdown closes the Socket.IO/HTTP server and MongoDB connection.
-- Express middleware, JSON parsing, CORS, centralized errors, reusable async handling, API response utilities, request validation and route registration are implemented.
+- MongoDB connection is established before the HTTP server starts; startup failures are handled.
+- Graceful shutdown closes Socket.IO, HTTP and MongoDB connections.
 - All nine initial Mongoose models and their documented relationships/indexes are implemented.
-- Test database cleanup is isolated by suite, restricted to verified test databases and verified model connections; no whole-database drop is used.
-- The complete backend test suite was run after the final test-safety correction: `npm test` — 29 passed, 0 failed, exit code 0 (16 test suites; approximately 9.2 seconds). Results were reported by the implementation environment.
-- M2 was reviewed and merged through [PR #7](https://github.com/pranjal1101/ai/pull/7). Merge commit: `43e171088eda7ab795ec38ea690f9beb56fac734`.
+- Test cleanup is isolated to verified test databases and model connections; no whole-database drop is used.
+- Backend `npm test`: 29 passed, 0 failed across 16 suites. Results were reported by the implementation environment.
+- Reviewed and merged through [PR #7](https://github.com/pranjal1101/ai/pull/7). Merge commit: `43e171088eda7ab795ec38ea690f9beb56fac734`.
 
-**M2 scope boundary:** Authentication, password hashing, JWT, RBAC and record-level authorization remain M3 work. CRM CRUD and business workflows remain in their planned later modules.
-
-**M2 result:** Database connectivity, backend foundation, all nine initial models and regression verification are implemented, reviewed and merged. M3 is the next milestone.
+**M2 result:** Database connectivity, backend infrastructure, all nine initial models and regression verification are implemented, reviewed and merged.
 
 ---
 
-and role-based access control.
+## M3 — Authentication and Authorization
+
+**Status:** Done
+
+**Objective:** Implement secure user authentication and role-based access control.
 
 ### Backend tasks
-
-1. Implement user registration. — Pending
-2. Hash passwords using bcrypt. — Pending
-3. Implement login. — Pending
-4. Generate JWT tokens. — Pending
-5. Implement authentication middleware. — Pending
-6. Implement role-based authorization middleware. — Pending
-7. Implement current-user endpoint. — Pending
-8. Implement logout and token lifecycle handling according to the chosen JWT transport. — Pending
-9. Enforce record-level permissions. — Pending
+1. Implement user registration and bcrypt password hashing. — Done
+2. Implement login and JWT issuance. — Done
+3. Implement authentication middleware. — Done
+4. Implement role-based authorization middleware. — Done
+5. Implement current-user endpoint. — Done
+6. Implement logout and token lifecycle handling. — Done
+7. Enforce record-level permissions. — Done
 
 ### Roles
-
-1. Admin permissions. — Defined in M0; enforcement Pending.
-2. Sales Manager permissions. — Defined in M0; enforcement Pending.
-3. Sales Representative permissions. — Defined in M0; enforcement Pending.
-4. Marketing Manager permissions. — Defined in M0; enforcement Pending.
+1. Admin. — Done
+2. Sales Manager. — Done
+3. Sales Representative. — Done
+4. Marketing Manager. — Done
 
 ### Frontend tasks
-
-1. Create registration page. — Pending
-2. Create login page. — Pending
-3. Implement AuthContext. — Pending
-4. Implement protected routes. — Pending
-5. Implement role-based navigation. — Pending
-6. Handle authentication errors. — Pending
-7. Handle expired authentication sessions. — Pending
+1. Create registration and login pages. — Done
+2. Implement AuthContext. — Done
+3. Implement protected routes. — Done
+4. Implement role-based navigation. — Done
+5. Handle authentication errors and expired sessions. — Done
 
 ### Testing
+1. Valid login and invalid password. — Done
+2. Duplicate email. — Done
+3. Missing, invalid and expired authentication token. — Done
+4. Unauthorized role access. — Done
+5. Cross-user and record-level access restrictions. — Done
 
-1. Valid login. — Pending
-2. Invalid password. — Pending
-3. Duplicate email. — Pending
-4. Missing authentication token. — Pending
-5. Expired or invalid token. — Pending
-6. Unauthorized role access. — Pending
-7. Attempted access to another user's restricted records. — Pending
+### M3 completion evidence
+- Record-level policies cover Company, Lead, Contact, Activity and CampaignAccount access; CampaignAccount access requires permission to both related records.
+- Regression tests cover allowed and denied access, role restrictions and missing/invalid relationships.
+- Backend `npm test`: 41 passed, 0 failed across 21 suites. Frontend `npm test`: 3 passed. Lint: 0 warnings/errors. Production build successful. Results were reported by the implementation environment.
+- Reviewed and merged through [PR #8](https://github.com/pranjal1101/ai/pull/8).
 
-**Completion evidence required:** Authentication works and every protected backend endpoint enforces role and record-level permissions.
+**M3 result:** Authentication, protected frontend routing, role-based access and record-level authorization are implemented, reviewed and merged.
 
 ---
 
 ## M4 — Core CRM Modules
 
-**Status:** Pending
+**Status:** Done
 
-**Objective:** Implement the primary CRM functionality.
+**Objective:** Implement database-backed Company, Contact and Lead management.
 
 ### 4.1 Company Management
-
 **Backend**
-1. Create company. — Pending
-2. Retrieve companies. — Pending
-3. Retrieve individual company details. — Pending
-4. Update company. — Pending
-5. Delete or archive company according to the data-retention decision. — Pending
-6. Implement search, filtering, sorting and pagination. — Pending
+1. Create, retrieve, update and archive companies. — Done
+2. Implement search, filtering, sorting and pagination. — Done
+3. Enforce record-level permissions. — Done
 
 **Frontend**
-1. Company listing page. — Pending
-2. Company details page. — Pending
-3. Add company form. — Pending
-4. Edit company form. — Pending
-5. Search and filtering. — Pending
-6. Pagination. — Pending
+1. Company listing and details pages. — Done
+2. Add and edit company forms. — Done
+3. Search, filtering and pagination. — Done
 
 ### 4.2 Contact Management
-
 **Backend**
-1. Create contact. — Pending
-2. Retrieve contacts. — Pending
-3. Update contact. — Pending
-4. Delete contact. — Pending
-5. Associate contact with a company. — Pending
+1. Create, retrieve, update and delete contacts. — Done
+2. Associate contacts with companies and validate access. — Done
+3. Preserve Contact–Company–Lead relationship integrity. — Done
 
 **Frontend**
-1. Contact listing. — Pending
-2. Contact details. — Pending
-3. Add and edit contact forms. — Pending
-4. Company association. — Pending
+1. Contact listing and details. — Done
+2. Add and edit contact forms. — Done
+3. Company association. — Done
 
 ### 4.3 Lead Management
-
 **Backend**
-1. Create lead. — Pending
-2. Retrieve leads. — Pending
-3. Update lead. — Pending
-4. Assign lead to sales representative. — Pending
-5. Update lead status. — Pending
-6. Associate lead with company and contact. — Pending
+1. Create, retrieve and update leads. — Done
+2. Associate leads with companies and contacts. — Done
+3. Implement assignment and role restrictions. — Done
+4. Implement validated status transitions and auditable status history. — Done
+5. Implement filtering, search and pagination. — Done
 
 **Frontend**
-1. Lead listing. — Pending
-2. Lead details. — Pending
-3. Lead creation form. — Pending
-4. Lead assignment interface. — Pending
-5. Status management. — Pending
-6. Filtering by status and assignee. — Pending
+1. Lead listing and details. — Done
+2. Lead creation and editing. — Done
+3. Lead assignment interface. — Done
+4. Status management and status history display. — Done
+5. Filtering by status and assignee. — Done
 
-**Completion evidence required:** Company, contact and lead CRUD operations work with valid relationships and permission checks.
+### M4 completion evidence
+- Backend integration tests: 45 passed, 0 failed across 25 suites.
+- Frontend tests: 6 passed, 0 failed. Lint: 0 warnings/errors across 36 files. Production build successful. Results were reported by the implementation environment.
+- Lead status history is stored separately from editable notes; invalid transitions and unauthorized assignment are rejected.
+- Follow-up correction prevents changing a Contact's company while a Lead references that Contact; regression tests cover linked/unlinked contacts, unrelated updates, unchanged company IDs and authorization.
+- Core CRM implementation reviewed and merged through [PR #9](https://github.com/pranjal1101/ai/pull/9), merge commit `8a32f0f621b6fbc607c905e6b5a6448c1be8a49c`.
+- Contact-company integrity correction reviewed and merged through [PR #10](https://github.com/pranjal1101/ai/pull/10), merge commit `722079d5e390b96bc86721fdc5a990194e1d29d8`.
+
+**M4 result:** Company, Contact and Lead management, frontend integration, permission checks and relationship integrity corrections are implemented, reviewed and merged.
 
 ---
 
@@ -357,8 +336,7 @@ and role-based access control.
 
 1. Display intent score. — Pending
 2. Display intent classification. — Pending
-3. Display activity history. — Pending
-4. Display score breakdown. — Pending
+3. Display activity history. — Pending4. Display score breakdown. — Pending
 5. Add intent filters to company listing. — Pending
 
 ### Testing
@@ -517,8 +495,7 @@ and role-based access control.
 2. Task status updates. — Pending
 3. Notification persistence. — Pending
 4. Socket authentication. — Pending
-5. User-specific notification delivery. — Pending
-6. Notification retrieval after reconnecting. — Pending
+5. User-specific notification delivery. — Pending6. Notification retrieval after reconnecting. — Pending
 
 **Completion evidence required:** Users can manage tasks and receive only notifications they are authorized to access.
 
@@ -648,11 +625,13 @@ and role-based access control.
 - M0: Complete at the requirements and planning level.
 - M1: Complete (project initialization and environment setup).
 - M2: Complete (database connection, backend infrastructure, nine initial models and regression verification).
-- M3–M11: Pending.
+- M3: Complete (authentication, authorization and record-level permissions).
+- M4: Complete (Companies, Contacts, Leads and relationship integrity).
+- M5–M11: Pending.
 - M12: Pending and optional.
-- Application source code: M1 and M2 foundations implemented; M3 onward pending.
-- Automated tests: M2 backend test suite implemented and passing (29/29 reported).
+- Application source code: M1–M4 implemented, reviewed and merged; M5 onward pending.
+- Automated tests: M2 backend (29/29), M3 backend (41/41) and frontend (3/3), M4 backend (45/45) and frontend (6/6) reported passing.
 - `ARCHITECTURE.md`: Not changed.
 - `IMPLEMENTATION_PLAN.md`: Not changed.
 
-**Next module:** M3 — Authentication and Authorization.
+**Next module:** M5 — Website Activity Tracking.
