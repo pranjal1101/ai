@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import http from 'node:http';
 import app, { getAllowedOrigins } from './app.js';
+import { validateAuthEnv } from './config/auth.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { initializeSocket } from './config/socket.js';
 
@@ -35,6 +36,7 @@ async function shutdown(signal) {
 async function startServer() {
   try {
     await connectDB();
+    validateAuthEnv();
 
     server = http.createServer(app);
     io = initializeSocket(server, getAllowedOrigins());
