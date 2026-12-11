@@ -4,10 +4,13 @@ import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import RoleAccessPage from '../pages/auth/RoleAccessPage';
 import UnauthorizedPage from '../pages/auth/UnauthorizedPage';
+import CampaignDetailPage from '../pages/campaigns/CampaignDetailPage';
+import CampaignsPage from '../pages/campaigns/CampaignsPage';
 import CompaniesPage from '../pages/companies/CompaniesPage';
 import CompanyDetailPage from '../pages/companies/CompanyDetailPage';
 import ContactDetailPage from '../pages/contacts/ContactDetailPage';
 import ContactsPage from '../pages/contacts/ContactsPage';
+import DashboardPage from '../pages/dashboard/DashboardPage';
 import LeadDetailPage from '../pages/leads/LeadDetailPage';
 import LeadsPage from '../pages/leads/LeadsPage';
 import AccountPage from '../pages/profile/AccountPage';
@@ -28,6 +31,15 @@ export default function AppRoutes() {
         element={
           <ProtectedRoute>
             <AccountPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
           </ProtectedRoute>
         }
       />
@@ -102,16 +114,26 @@ export default function AppRoutes() {
       />
 
       <Route
-        path="/marketing"
+        path="/campaigns"
         element={
           <ProtectedRoute allowedRoles={['Admin', 'Marketing Manager']}>
-            <RoleAccessPage
-              title="Marketing Access"
-              description="Role-protected marketing workspace entry point. Campaign management will be implemented in M7."
-              allowedRoles={['Admin', 'Marketing Manager']}
-            />
+            <CampaignsPage />
           </ProtectedRoute>
         }
+      />
+
+      <Route
+        path="/campaigns/:id"
+        element={
+          <ProtectedRoute allowedRoles={['Admin', 'Marketing Manager']}>
+            <CampaignDetailPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/marketing"
+        element={<Navigate to="/campaigns" replace />}
       />
 
       <Route

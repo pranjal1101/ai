@@ -47,3 +47,5 @@ export const INTENT_ACTIVITY_WEIGHTS = Object.freeze({
 
 export const INTENT_WINDOW_DAYS = 30;
 export const MAX_REPEATED_VISIT_BONUSES_PER_VISITOR = 3;
+
+export const CAMPAIGN_STATUSES = ['Draft', 'Active', 'Paused', 'Completed'];

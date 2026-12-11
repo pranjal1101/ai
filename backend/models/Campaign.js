@@ -19,6 +19,10 @@ const campaignSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    targetCompanySize: {
+      type: String,
+      trim: true,
+    },
     minimumIntentScore: {
       type: Number,
       min: [0, 'Minimum intent score cannot be less than 0'],

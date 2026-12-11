@@ -3,13 +3,6 @@ import Campaign from '../models/Campaign.js';
 import Lead from '../models/Lead.js';
 import Task from '../models/Task.js';
 
-function isSameId(left, right) {
-  if (!left || !right) {
-    return false;
-  }
-  return String(left) === String(right);
-}
-
 function extractRefId(refValue) {
   if (!refValue) {
     return null;
@@ -18,6 +11,15 @@ function extractRefId(refValue) {
     return refValue._id;
   }
   return refValue.id || refValue;
+}
+
+function isSameId(left, right) {
+  const leftId = extractRefId(left);
+  const rightId = extractRefId(right);
+  if (!leftId || !rightId) {
+    return false;
+  }
+  return String(leftId) === String(rightId);
 }
 
 function hasIdInSet(idSet, targetId) {

@@ -6,6 +6,8 @@ export const INTENT_CLASSIFICATIONS = [
   'High Intent',
 ];
 
+export const CAMPAIGN_STATUSES = ['Draft', 'Active', 'Paused', 'Completed'];
+
 export const ACTIVITY_EVENT_TYPES = [
   'homepage_visit',
   'product_page_visit',
@@ -232,4 +234,142 @@ export function formatIntentWindow(windowStart, windowEnd) {
     return 'Rolling 30-day window';
   }
   return `${startDate.toLocaleDateString()} – ${endDate.toLocaleDateString()}`;
+}
+
+export function validateCampaignForm(values = {}) {
+  const errors = {};
+  const name = (values.name || '').trim();
+  if (name.length < 2 || name.length > 150) {
+    errors.name = 'Campaign name must be between 2 and 150 characters.';
+  }
+
+  if (
+    values.minimumIntentScore !== '' &&
+    values.minimumIntentScore !== undefined &&
+    values.minimumIntentScore !== null
+  ) {
+    const score = Number(values.minimumIntentScore);
+    if (!Number.isFinite(score) || score < 0 || score > 100) {
+      errors.minimumIntentScore =
+        'Minimum intent score must be between 0 and 100.';
+    }
+  }
+
+  if (values.status && !CAMPAIGN_STATUSES.includes(values.status)) {
+    errors.status = `Status must be one of: ${CAMPAIGN_STATUSES.join(', ')}.`;
+  }
+
+  if (values.startDate && values.endDate) {
+    const startMs = new Date(values.startDate).getTime();
+    const endMs = new Date(values.endDate).getTime();
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs < startMs) {
+      errors.endDate = 'End date must be on or after the start date.';
+    }
+  }
+
+  return errors;
+}
+
+export function buildCampaignListQuery(filters = {}) {
+  const params = {
+    page: filters.page || 1,
+    limit: filters.limit || 10,
+    sortBy: filters.sortBy || 'createdAt',
+    sortOrder: filters.sortOrder || 'desc',
+  };
+  if (typeof filters.search === 'string' && filters.search.trim()) {
+    params.search = filters.search.trim();
+  }
+  if (filters.status) {
+    params.status = filters.status;
+  }
+  if (
+    typeof filters.targetIndustry === 'string' &&
+    filters.targetIndustry.trim()
+  ) {
+    params.targetIndustry = filters.targetIndustry.trim();
+  }
+  return params;
+}
+
+export function buildCampaignMatchingQuery(criteria = {}) {
+  const params = {};
+  if (
+    typeof criteria.targetIndustry === 'string' &&
+    criteria.targetIndustry.trim()
+  ) {
+    params.targetIndustry = criteria.targetIndustry.trim();
+  }
+  if (
+    typeof criteria.targetLocation === 'string' &&
+    criteria.targetLocation.trim()
+  ) {
+    params.targetLocation = criteria.targetLocation.trim();
+  }
+  if (
+    typeof criteria.targetCompanySize === 'string' &&
+    criteria.targetCompanySize.trim()
+  ) {
+    params.targetCompanySize = criteria.targetCompanySize.trim();
+  }
+  if (
+    criteria.minimumIntentScore !== '' &&
+    criteria.minimumIntentScore !== undefined &&
+    criteria.minimumIntentScore !== null
+  ) {
+    params.minimumIntentScore = Number(criteria.minimumIntentScore);
+  }
+  return params;
+}
+
+export function formatCurrencyUsd(amount) {
+  const numeric = Number(amount || 0);
+  if (!Number.isFinite(numeric)) {
+    return '$0';
+  }
+  return `$${numeric.toLocaleString()}`;
+}
+
+export function normalizeDashboardAnalytics(data = {}) {
+  const summary = data.summary || {};
+  const charts = data.charts || {};
+  return {
+    scope: {
+      role: data.scope?.role || '',
+      isUnmappedManager: Boolean(data.scope?.isUnmappedManager),
+      canViewLeads: Boolean(data.scope?.canViewLeads),
+      canViewCampaigns: Boolean(data.scope?.canViewCampaigns),
+      canViewSalesRepPerf: Boolean(data.scope?.canViewSalesRepPerf),
+    },
+    summary: {
+      totalCompanies: summary.totalCompanies ?? 0,
+      totalContacts: summary.totalContacts ?? 0,
+      totalLeads: summary.totalLeads ?? 0,
+      highIntentCompanies: summary.highIntentCompanies ?? 0,
+      activeCampaigns: summary.activeCampaigns ?? 0,
+      convertedLeads: summary.convertedLeads ?? 0,
+      conversionRate: summary.conversionRate ?? 0,
+      revenuePipeline: summary.revenuePipeline ?? 0,
+    },
+    charts: {
+      leadsByStatus: Array.isArray(charts.leadsByStatus)
+        ? charts.leadsByStatus
+        : [],
+      companiesByIndustry: Array.isArray(charts.companiesByIndustry)
+        ? charts.companiesByIndustry
+        : [],
+      monthlyLeadGeneration: Array.isArray(charts.monthlyLeadGeneration)
+        ? charts.monthlyLeadGeneration
+        : [],
+      campaignPerformance: Array.isArray(charts.campaignPerformance)
+        ? charts.campaignPerformance
+        : [],
+      highIntentCompanies: Array.isArray(charts.highIntentCompanies)
+        ? charts.highIntentCompanies
+        : [],
+      salesRepPerformance: Array.isArray(charts.salesRepPerformance)
+        ? charts.salesRepPerformance
+        : [],
+    },
+  };
 }
