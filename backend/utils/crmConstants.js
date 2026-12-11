@@ -20,3 +20,12 @@ export const LEAD_TRANSITIONS = {
 
 // Converted leads are terminal for ordinary users; Admin may reopen/adjust with an audit reason.
 export const ADMIN_CONVERTED_TRANSITIONS = ['Qualified', 'Proposal', 'Lost'];
+
+export const ACTIVITY_EVENT_TYPES = [
+  'homepage_visit',
+  'product_page_visit',
+  'pricing_page_visit',
+  'brochure_download',
+  'contact_form_submission',
+  'repeated_visit',
+];

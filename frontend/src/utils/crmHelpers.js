@@ -1,5 +1,23 @@
 export const COMPANY_STATUSES = ['Prospect', 'Customer', 'Inactive'];
 
+export const ACTIVITY_EVENT_TYPES = [
+  'homepage_visit',
+  'product_page_visit',
+  'pricing_page_visit',
+  'brochure_download',
+  'contact_form_submission',
+  'repeated_visit',
+];
+
+export const ACTIVITY_EVENT_LABELS = {
+  homepage_visit: 'Homepage Visit',
+  product_page_visit: 'Product Page Visit',
+  pricing_page_visit: 'Pricing Page Visit',
+  brochure_download: 'Brochure Download',
+  contact_form_submission: 'Contact Form Submission',
+  repeated_visit: 'Repeated Visit',
+};
+
 export const LEAD_STATUSES = [
   'New',
   'Contacted',
@@ -137,4 +155,28 @@ export function extractApiErrorMessage(error, fallback = 'Request failed.') {
     return details.map((d) => d.message).join(' ');
   }
   return error?.response?.data?.message || error?.message || fallback;
+}
+
+export function formatActivityEventLabel(eventType) {
+  if (!eventType || typeof eventType !== 'string') {
+    return 'Unknown Activity';
+  }
+  return ACTIVITY_EVENT_LABELS[eventType] || eventType;
+}
+
+export function formatActivityMetadataSummary(metadata) {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return '—';
+  }
+  const entries = Object.entries(metadata).filter(
+    ([, value]) => value !== undefined && value !== null && value !== ''
+  );
+  if (entries.length === 0) {
+    return '—';
+  }
+  return entries
+    .map(([key, value]) =>
+      `${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`
+    )
+    .join(' · ');
 }

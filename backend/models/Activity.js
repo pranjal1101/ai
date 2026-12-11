@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { ACTIVITY_EVENT_TYPES } from '../utils/crmConstants.js';
 
 const activitySchema = new mongoose.Schema(
   {
@@ -16,6 +17,10 @@ const activitySchema = new mongoose.Schema(
       type: String,
       required: [true, 'Event type is required'],
       trim: true,
+      enum: {
+        values: ACTIVITY_EVENT_TYPES,
+        message: '{VALUE} is not a supported activity event type',
+      },
     },
     page: {
       type: String,

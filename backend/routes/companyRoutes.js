@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getCompanyActivitiesHandler } from '../controllers/activityController.js';
 import {
   archiveCompanyHandler,
   createCompanyHandler,
@@ -49,6 +50,18 @@ router.get(
 );
 
 router.post('/', authorizeRoles('Admin'), companyBodyValidation(true), createCompanyHandler);
+
+router.get(
+  '/:id/activities',
+  authorizeRoles(
+    'Admin',
+    'Sales Manager',
+    'Sales Representative',
+    'Marketing Manager'
+  ),
+  validateObjectId('id'),
+  getCompanyActivitiesHandler
+);
 
 router.get(
   '/:id',
