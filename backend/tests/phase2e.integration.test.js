@@ -99,6 +99,7 @@ describe('Phase 2E M2 integration and regression verification', () => {
         NODE_ENV: 'development',
         FRONTEND_URL: 'http://localhost:5173',
         MONGODB_URI: TEST_MONGODB_URI,
+        JWT_SECRET: 'test_only_jwt_secret_minimum_32_characters_long',
       });
 
       try {
@@ -160,6 +161,7 @@ describe('Phase 2E M2 integration and regression verification', () => {
         NODE_ENV: 'production',
         FRONTEND_URL: 'http://localhost:5173',
         MONGODB_URI: TEST_MONGODB_URI,
+        JWT_SECRET: 'test_only_jwt_secret_minimum_32_characters_long',
       });
 
       try {
