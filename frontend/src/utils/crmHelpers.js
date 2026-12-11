@@ -1,5 +1,11 @@
 export const COMPANY_STATUSES = ['Prospect', 'Customer', 'Inactive'];
 
+export const INTENT_CLASSIFICATIONS = [
+  'Low Intent',
+  'Medium Intent',
+  'High Intent',
+];
+
 export const ACTIVITY_EVENT_TYPES = [
   'homepage_visit',
   'product_page_visit',
@@ -179,4 +185,51 @@ export function formatActivityMetadataSummary(metadata) {
       `${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`
     )
     .join(' · ');
+}
+
+export function getIntentTone(classification) {
+  if (classification === 'High Intent') {
+    return 'high';
+  }
+  if (classification === 'Medium Intent') {
+    return 'medium';
+  }
+  return 'low';
+}
+
+export function buildCompanyListQuery(filters = {}) {
+  const params = {
+    page: filters.page || 1,
+    limit: filters.limit || 10,
+    sortBy: filters.sortBy || 'createdAt',
+    sortOrder: filters.sortOrder || 'desc',
+  };
+  if (typeof filters.search === 'string' && filters.search.trim()) {
+    params.search = filters.search.trim();
+  }
+  if (typeof filters.industry === 'string' && filters.industry.trim()) {
+    params.industry = filters.industry.trim();
+  }
+  if (typeof filters.location === 'string' && filters.location.trim()) {
+    params.location = filters.location.trim();
+  }
+  if (filters.status) {
+    params.status = filters.status;
+  }
+  if (filters.intentClassification) {
+    params.intentClassification = filters.intentClassification;
+  }
+  return params;
+}
+
+export function formatIntentWindow(windowStart, windowEnd) {
+  if (!windowStart || !windowEnd) {
+    return 'Rolling 30-day window';
+  }
+  const startDate = new Date(windowStart);
+  const endDate = new Date(windowEnd);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    return 'Rolling 30-day window';
+  }
+  return `${startDate.toLocaleDateString()} – ${endDate.toLocaleDateString()}`;
 }

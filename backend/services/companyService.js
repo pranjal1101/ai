@@ -4,13 +4,14 @@ import {
   canAccessCompany,
   getAssignedCompanyIds,
 } from '../utils/authorizationPolicies.js';
-import { COMPANY_STATUSES } from '../utils/crmConstants.js';
+import { COMPANY_STATUSES, INTENT_CLASSIFICATIONS } from '../utils/crmConstants.js';
 import {
   buildPaginationMeta,
   escapeRegex,
   parsePagination,
   parseSort,
 } from '../utils/queryOptions.js';
+import { getAuthorizedCompanyIntentBreakdown } from './intentScoringService.js';
 
 const ALLOWED_SORT_FIELDS = [
   'name',
@@ -129,6 +130,20 @@ export async function listCompanies(user, query = {}) {
     }
     filter.status = status;
   }
+  if (
+    typeof query.intentClassification === 'string' &&
+    query.intentClassification.trim()
+  ) {
+    const intentClassification = query.intentClassification.trim();
+    if (!INTENT_CLASSIFICATIONS.includes(intentClassification)) {
+      throw new ApiError(
+        400,
+        `intentClassification filter must be one of: ${INTENT_CLASSIFICATIONS.join(', ')}`,
+        'VALIDATION_ERROR'
+      );
+    }
+    filter.intentClassification = intentClassification;
+  }
 
   if (user.role === 'Sales Representative') {
     const assignedIds = await getAssignedCompanyIds(user.id);
@@ -168,6 +183,10 @@ export async function getCompanyById(user, companyId) {
   }
 
   return company;
+}
+
+export async function getCompanyDetailWithIntent(user, companyId) {
+  return getAuthorizedCompanyIntentBreakdown(user, companyId);
 }
 
 export async function updateCompany(user, companyId, payload) {

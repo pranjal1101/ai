@@ -9,6 +9,8 @@ import { fetchCompanyActivities } from '../../services/activityService';
 import {
   archiveCompany,
   fetchCompanyById,
+  fetchCompanyIntentBreakdown,
+  recalculateCompanyIntent,
   updateCompany,
 } from '../../services/companyService';
 import { fetchContacts } from '../../services/contactService';
@@ -18,6 +20,8 @@ import {
   extractApiErrorMessage,
   formatActivityEventLabel,
   formatActivityMetadataSummary,
+  formatIntentWindow,
+  getIntentTone,
 } from '../../utils/crmHelpers';
 
 export default function CompanyDetailPage() {
@@ -39,6 +43,9 @@ export default function CompanyDetailPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [intentBreakdown, setIntentBreakdown] = useState(null);
+  const [intentLoading, setIntentLoading] = useState(false);
+  const [intentError, setIntentError] = useState('');
   const [activities, setActivities] = useState([]);
   const [activitiesPagination, setActivitiesPagination] = useState(null);
   const [activitiesLoading, setActivitiesLoading] = useState(true);
@@ -81,6 +88,8 @@ export default function CompanyDetailPage() {
           : Promise.resolve({ data: { items: [] } }),
       ]);
       setCompany(companyRes.data?.company || null);
+      setIntentBreakdown(companyRes.data?.intentBreakdown || null);
+      setIntentError('');
       setContacts(contactsRes.data?.items || []);
       setLeads(leadsRes.data?.items || []);
     } catch (error) {
@@ -105,6 +114,8 @@ export default function CompanyDetailPage() {
       .then(([companyRes, contactsRes, leadsRes]) => {
         if (cancelled) return;
         setCompany(companyRes.data?.company || null);
+        setIntentBreakdown(companyRes.data?.intentBreakdown || null);
+        setIntentError('');
         setContacts(contactsRes.data?.items || []);
         setLeads(leadsRes.data?.items || []);
       })
@@ -180,6 +191,29 @@ export default function CompanyDetailPage() {
       );
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleRefreshIntentBreakdown() {
+    setIntentLoading(true);
+    setIntentError('');
+    try {
+      const res = isAdmin
+        ? await recalculateCompanyIntent(id)
+        : await fetchCompanyIntentBreakdown(id);
+      if (res.data?.company) {
+        setCompany(res.data.company);
+      }
+      setIntentBreakdown(res.data?.breakdown || null);
+      if (isAdmin) {
+        setFeedbackMessage('Intent score recalculated from stored activities.');
+      }
+    } catch (error) {
+      setIntentError(
+        extractApiErrorMessage(error, 'Failed to load intent score breakdown.')
+      );
+    } finally {
+      setIntentLoading(false);
     }
   }
 
@@ -297,10 +331,152 @@ export default function CompanyDetailPage() {
                   <div className="mp-meta-item">
                     <div className="mp-meta-key">Intent Score</div>
                     <div className="mp-meta-val">
-                      {company.intentScore} ({company.intentClassification})
+                      <div className="mp-intent-row">
+                        <span className="mp-intent-score">
+                          {company.intentScore ?? 0} / 100
+                        </span>
+                        <StatusBadge
+                          status={company.intentClassification || 'Low Intent'}
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
+              )}
+            </section>
+
+            <section className="mp-card">
+              <div className="mp-section-header">
+                <div>
+                  <h2 className="mp-section-title">
+                    Buying Intent Score Breakdown
+                  </h2>
+                  <p className="mp-lead">
+                    {intentBreakdown
+                      ? `${formatIntentWindow(
+                          intentBreakdown.windowStart,
+                          intentBreakdown.windowEnd
+                        )} (30-day rolling window, no time decay)`
+                      : 'Rolling 30-day deterministic scoring from accepted activities'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="mp-btn mp-btn--compact"
+                  disabled={intentLoading}
+                  onClick={handleRefreshIntentBreakdown}
+                >
+                  {intentLoading
+                    ? 'Updating...'
+                    : isAdmin
+                      ? 'Recalculate Score'
+                      : 'Refresh Breakdown'}
+                </button>
+              </div>
+
+              {intentLoading ? (
+                <p className="mp-empty-state" role="status">
+                  Calculating intent score breakdown...
+                </p>
+              ) : intentError ? (
+                <div className="mp-alert mp-alert--error" role="alert">
+                  {intentError}
+                </div>
+              ) : !intentBreakdown ? (
+                <p className="mp-empty-state">
+                  Intent score breakdown is currently unavailable.
+                </p>
+              ) : (
+                <>
+                  <div className="mp-meta-grid">
+                    <div className="mp-meta-item">
+                      <div className="mp-meta-key">Normalized Score</div>
+                      <div className="mp-meta-val">
+                        <div className="mp-intent-cell">
+                          <div className="mp-intent-row">
+                            <span className="mp-intent-score">
+                              {intentBreakdown.finalScore} / 100
+                            </span>
+                            <StatusBadge
+                              status={intentBreakdown.classification}
+                            />
+                          </div>
+                          <div className="mp-intent-meter">
+                            <div
+                              className={`mp-intent-meter-fill mp-intent-meter-fill--${getIntentTone(
+                                intentBreakdown.classification
+                              )}`}
+                              style={{
+                                width: `${intentBreakdown.finalScore}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mp-meta-item">
+                      <div className="mp-meta-key">Raw Weighted Total</div>
+                      <div className="mp-meta-val">
+                        {intentBreakdown.rawScore} pts
+                      </div>
+                    </div>
+                    <div className="mp-meta-item">
+                      <div className="mp-meta-key">Included Activities</div>
+                      <div className="mp-meta-val">
+                        {intentBreakdown.totalActivities}
+                      </div>
+                    </div>
+                    <div className="mp-meta-item">
+                      <div className="mp-meta-key">Repeated-Visit Bonuses</div>
+                      <div className="mp-meta-val">
+                        {intentBreakdown.repeatedVisitBonusCount} session
+                        {intentBreakdown.repeatedVisitBonusCount === 1
+                          ? ''
+                          : 's'}{' '}
+                        ({intentBreakdown.repeatedVisitPoints} pts · max{' '}
+                        {intentBreakdown.repeatedVisitCapPerVisitor}/visitor)
+                      </div>
+                    </div>
+                  </div>
+
+                  {intentBreakdown.totalActivities === 0 ? (
+                    <p className="mp-empty-state">
+                      No website activities recorded within the rolling 30-day
+                      window. Score is 0 (Low Intent).
+                    </p>
+                  ) : (
+                    <div className="mp-table-wrap">
+                      <table className="mp-table">
+                        <thead>
+                          <tr>
+                            <th>Activity Type</th>
+                            <th>Weight</th>
+                            <th>Recorded Count</th>
+                            <th>Credited</th>
+                            <th>Points</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(intentBreakdown.breakdown || []).map((row) => (
+                            <tr key={row.eventType}>
+                              <td>{formatActivityEventLabel(row.eventType)}</td>
+                              <td>+{row.weight}</td>
+                              <td>{row.count}</td>
+                              <td>
+                                {row.eventType === 'repeated_visit'
+                                  ? `${row.awardedCount} distinct sessions`
+                                  : row.awardedCount}
+                              </td>
+                              <td>
+                                <strong>{row.points}</strong>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
               )}
             </section>
 

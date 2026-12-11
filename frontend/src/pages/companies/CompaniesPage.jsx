@@ -11,8 +11,11 @@ import {
   fetchCompanies,
 } from '../../services/companyService';
 import {
+  buildCompanyListQuery,
   COMPANY_STATUSES,
   extractApiErrorMessage,
+  getIntentTone,
+  INTENT_CLASSIFICATIONS,
 } from '../../utils/crmHelpers';
 
 const INITIAL_FILTERS = {
@@ -20,25 +23,12 @@ const INITIAL_FILTERS = {
   industry: '',
   location: '',
   status: '',
+  intentClassification: '',
   sortBy: 'createdAt',
   sortOrder: 'desc',
   page: 1,
   limit: 10,
 };
-
-function buildQueryParams(filters) {
-  const params = {
-    page: filters.page,
-    limit: filters.limit,
-    sortBy: filters.sortBy,
-    sortOrder: filters.sortOrder,
-  };
-  if (filters.search.trim()) params.search = filters.search.trim();
-  if (filters.industry.trim()) params.industry = filters.industry.trim();
-  if (filters.location.trim()) params.location = filters.location.trim();
-  if (filters.status) params.status = filters.status;
-  return params;
-}
 
 export default function CompaniesPage() {
   const { user } = useAuth();
@@ -59,7 +49,7 @@ export default function CompaniesPage() {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const res = await fetchCompanies(buildQueryParams(activeFilters));
+      const res = await fetchCompanies(buildCompanyListQuery(activeFilters));
       setCompanies(res.data?.items || []);
       setPagination(res.data?.pagination || null);
     } catch (error) {
@@ -74,7 +64,7 @@ export default function CompaniesPage() {
   useEffect(() => {
     let cancelled = false;
 
-    fetchCompanies(buildQueryParams(INITIAL_FILTERS))
+    fetchCompanies(buildCompanyListQuery(INITIAL_FILTERS))
       .then((res) => {
         if (cancelled) return;
         setCompanies(res.data?.items || []);
@@ -254,6 +244,21 @@ export default function CompaniesPage() {
             </select>
             <select
               className="mp-input"
+              aria-label="Filter by intent classification"
+              value={filters.intentClassification}
+              onChange={(e) =>
+                handleSortOrStatusChange('intentClassification', e.target.value)
+              }
+            >
+              <option value="">All Intent Levels</option>
+              {INTENT_CLASSIFICATIONS.map((classification) => (
+                <option key={classification} value={classification}>
+                  {classification}
+                </option>
+              ))}
+            </select>
+            <select
+              className="mp-input"
               aria-label="Sort by"
               value={filters.sortBy}
               onChange={(e) => handleSortOrStatusChange('sortBy', e.target.value)}
@@ -308,50 +313,78 @@ export default function CompaniesPage() {
                     <th>Location</th>
                     <th>Size</th>
                     <th>Status</th>
+                    <th>Buying Intent</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {companies.map((company) => (
-                    <tr key={company._id}>
-                      <td>
-                        <Link
-                          to={`/companies/${company._id}`}
-                          className="mp-link"
-                        >
-                          {company.name}
-                        </Link>
-                      </td>
-                      <td>{company.industry || '—'}</td>
-                      <td>{company.location || '—'}</td>
-                      <td>{company.companySize || '—'}</td>
-                      <td>
-                        <StatusBadge status={company.status} />
-                      </td>
-                      <td>
-                        <div className="mp-action-row mp-action-row--flush">
+                  {companies.map((company) => {
+                    const score = Number.isFinite(Number(company.intentScore))
+                      ? Math.max(0, Math.min(100, Number(company.intentScore)))
+                      : 0;
+                    const classification =
+                      company.intentClassification || 'Low Intent';
+                    const tone = getIntentTone(classification);
+                    return (
+                      <tr key={company._id}>
+                        <td>
                           <Link
                             to={`/companies/${company._id}`}
-                            className="mp-btn mp-btn--compact"
+                            className="mp-link"
                           >
-                            View
+                            {company.name}
                           </Link>
-                          {isAdmin && company.status !== 'Inactive' && (
-                            <button
-                              type="button"
-                              className="mp-btn mp-btn--compact mp-btn--danger"
-                              disabled={archivingId === company._id}
-                              onClick={() => handleArchiveCompany(company)}
+                        </td>
+                        <td>{company.industry || '—'}</td>
+                        <td>{company.location || '—'}</td>
+                        <td>{company.companySize || '—'}</td>
+                        <td>
+                          <StatusBadge status={company.status} />
+                        </td>
+                        <td>
+                          <div className="mp-intent-cell">
+                            <div className="mp-intent-row">
+                              <span className="mp-intent-score">
+                                {score} / 100
+                              </span>
+                              <StatusBadge status={classification} />
+                            </div>
+                            <div
+                              className="mp-intent-meter"
+                              aria-label={`Intent score ${score} out of 100`}
                             >
-                              {archivingId === company._id
-                                ? 'Archiving...'
-                                : 'Archive'}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                              <div
+                                className={`mp-intent-meter-fill mp-intent-meter-fill--${tone}`}
+                                style={{ width: `${score}%` }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="mp-action-row mp-action-row--flush">
+                            <Link
+                              to={`/companies/${company._id}`}
+                              className="mp-btn mp-btn--compact"
+                            >
+                              View
+                            </Link>
+                            {isAdmin && company.status !== 'Inactive' && (
+                              <button
+                                type="button"
+                                className="mp-btn mp-btn--compact mp-btn--danger"
+                                disabled={archivingId === company._id}
+                                onClick={() => handleArchiveCompany(company)}
+                              >
+                                {archivingId === company._id
+                                  ? 'Archiving...'
+                                  : 'Archive'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

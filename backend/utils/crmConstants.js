@@ -29,3 +29,21 @@ export const ACTIVITY_EVENT_TYPES = [
   'contact_form_submission',
   'repeated_visit',
 ];
+
+export const INTENT_CLASSIFICATIONS = [
+  'Low Intent',
+  'Medium Intent',
+  'High Intent',
+];
+
+export const INTENT_ACTIVITY_WEIGHTS = Object.freeze({
+  homepage_visit: 5,
+  product_page_visit: 10,
+  pricing_page_visit: 20,
+  brochure_download: 15,
+  contact_form_submission: 30,
+  repeated_visit: 10,
+});
+
+export const INTENT_WINDOW_DAYS = 30;
+export const MAX_REPEATED_VISIT_BONUSES_PER_VISITOR = 3;

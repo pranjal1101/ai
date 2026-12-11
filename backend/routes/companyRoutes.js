@@ -4,7 +4,9 @@ import {
   archiveCompanyHandler,
   createCompanyHandler,
   getCompanyByIdHandler,
+  getCompanyIntentScoreHandler,
   listCompaniesHandler,
+  recalculateCompanyIntentScoreHandler,
   updateCompanyHandler,
 } from '../controllers/companyController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
@@ -61,6 +63,25 @@ router.get(
   ),
   validateObjectId('id'),
   getCompanyActivitiesHandler
+);
+
+router.get(
+  '/:id/intent-score',
+  authorizeRoles(
+    'Admin',
+    'Sales Manager',
+    'Sales Representative',
+    'Marketing Manager'
+  ),
+  validateObjectId('id'),
+  getCompanyIntentScoreHandler
+);
+
+router.post(
+  '/:id/intent-score/recalculate',
+  authorizeRoles('Admin'),
+  validateObjectId('id'),
+  recalculateCompanyIntentScoreHandler
 );
 
 router.get(

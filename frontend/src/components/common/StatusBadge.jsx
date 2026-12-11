@@ -1,11 +1,14 @@
 const STATUS_TONE = {
   Customer: 'success',
   Converted: 'success',
+  'High Intent': 'success',
   Qualified: 'info',
   Proposal: 'info',
   Contacted: 'warning',
   Prospect: 'warning',
+  'Medium Intent': 'warning',
   New: 'neutral',
+  'Low Intent': 'neutral',
   Inactive: 'danger',
   Lost: 'danger',
 };

@@ -14,6 +14,7 @@ import {
   canAccessCompany,
   getAssignedCompanyIds,
 } from '../utils/authorizationPolicies.js';
+import { recalculateCompanyIntentScore } from './intentScoringService.js';
 import { ACTIVITY_EVENT_TYPES } from '../utils/crmConstants.js';
 import {
   buildPaginationMeta,
@@ -274,6 +275,9 @@ export async function recordActivity(payload = {}) {
       eventMetadata: cleanMetadata,
       timestamp: serverTimestamp,
       idempotencyKey,
+    });
+    await recalculateCompanyIntentScore(company._id, {
+      referenceTime: serverTimestamp,
     });
     return { activity, duplicate: false };
   } catch (error) {
