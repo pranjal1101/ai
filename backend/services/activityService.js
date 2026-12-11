@@ -177,7 +177,16 @@ export async function issueDemoCompanySessionToken(payload = {}) {
 /**
  * Validate token, payload, and idempotency key, then persist an accepted website activity.
  */
-export async function recordActivity(payload = {}) {
+export async function recordActivity(payload = {}, options = {}) {
+  const recalculateScore =
+    typeof options.recalculateScore === 'function'
+      ? options.recalculateScore
+      : recalculateCompanyIntentScore;
+  const createActivity =
+    typeof options.createActivity === 'function'
+      ? options.createActivity
+      : (doc) => Activity.create(doc);
+
   if (Object.prototype.hasOwnProperty.call(payload, 'companyId')) {
     throw new ApiError(
       400,
@@ -260,13 +269,14 @@ export async function recordActivity(payload = {}) {
         'CONFLICT'
       );
     }
+    await recalculateScore(company._id, { referenceTime: new Date() });
     return { activity: existing, duplicate: true };
   }
 
   const serverTimestamp = new Date();
 
   try {
-    const activity = await Activity.create({
+    const activity = await createActivity({
       companyId: company._id,
       visitorId,
       sessionId,
@@ -276,7 +286,7 @@ export async function recordActivity(payload = {}) {
       timestamp: serverTimestamp,
       idempotencyKey,
     });
-    await recalculateCompanyIntentScore(company._id, {
+    await recalculateScore(company._id, {
       referenceTime: serverTimestamp,
     });
     return { activity, duplicate: false };
@@ -292,6 +302,7 @@ export async function recordActivity(payload = {}) {
             'CONFLICT'
           );
         }
+        await recalculateScore(company._id, { referenceTime: new Date() });
         return { activity: concurrentExisting, duplicate: true };
       }
     }

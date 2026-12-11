@@ -10,6 +10,8 @@ import Company from '../models/Company.js';
 import Lead from '../models/Lead.js';
 import User from '../models/User.js';
 import { seedDemoCompanies } from '../scripts/seedDemoCompanies.js';
+import { recordActivity } from '../services/activityService.js';
+import { listCompanies } from '../services/companyService.js';
 import {
   classifyIntentScore,
   computeIntentScoreFromActivities,
@@ -754,6 +756,337 @@ describe('Phase 6 Buying Intent Scoring Engine (M6)', () => {
       );
       assert.equal(adminRecalc.status, 200);
       assert.equal(adminRecalc.body.data.company.intentScore, 80);
+    });
+
+    it('keeps rolling 30-day scores fresh in Company listings before intent filtering and pagination without touching inaccessible companies', async () => {
+      const t0 = new Date('2026-10-01T12:00:00.000Z');
+      const t0Plus20 = new Date(t0.getTime() + 20 * MS_PER_DAY);
+      const t0Plus10 = new Date(t0.getTime() + 10 * MS_PER_DAY);
+      const t0Plus31 = new Date(t0.getTime() + 31 * MS_PER_DAY);
+
+      const [coAlpha, coBeta, coGamma, coDelta, coUnassigned] = await Promise.all([
+        Company.create({
+          name: 'Alpha Freshness Corp',
+          industry: 'Tech',
+          status: 'Prospect',
+          intentScore: 80,
+          intentClassification: 'High Intent',
+        }),
+        Company.create({
+          name: 'Beta Aged Out Corp',
+          industry: 'Tech',
+          status: 'Prospect',
+          intentScore: 75,
+          intentClassification: 'High Intent',
+        }),
+        Company.create({
+          name: 'Gamma Steady Corp',
+          industry: 'Tech',
+          status: 'Customer',
+          intentScore: 45,
+          intentClassification: 'Medium Intent',
+        }),
+        Company.create({
+          name: 'Delta Zero Corp',
+          industry: 'Tech',
+          status: 'Prospect',
+        }),
+        Company.create({
+          name: 'Unassigned Stale Corp',
+          industry: 'Finance',
+          status: 'Prospect',
+          intentScore: 85,
+          intentClassification: 'High Intent',
+        }),
+      ]);
+
+      await Activity.create([
+        // Alpha: 60 pts at T0 (expires by T0+31) + 20 pts at T0+20 (still inside window at T0+31)
+        {
+          companyId: coAlpha._id,
+          visitorId: 'v-a',
+          sessionId: 's-a1',
+          eventType: 'contact_form_submission',
+          page: '/contact',
+          timestamp: t0,
+          idempotencyKey: 'fresh-a1',
+        },
+        {
+          companyId: coAlpha._id,
+          visitorId: 'v-a',
+          sessionId: 's-a2',
+          eventType: 'contact_form_submission',
+          page: '/contact',
+          timestamp: t0,
+          idempotencyKey: 'fresh-a2',
+        },
+        {
+          companyId: coAlpha._id,
+          visitorId: 'v-a',
+          sessionId: 's-a3',
+          eventType: 'pricing_page_visit',
+          page: '/pricing',
+          timestamp: t0Plus20,
+          idempotencyKey: 'fresh-a3',
+        },
+        // Beta: 75 pts at T0 only -> expires completely by T0+31 -> 0 / Low Intent
+        {
+          companyId: coBeta._id,
+          visitorId: 'v-b',
+          sessionId: 's-b1',
+          eventType: 'contact_form_submission',
+          page: '/contact',
+          timestamp: t0,
+          idempotencyKey: 'fresh-b1',
+        },
+        {
+          companyId: coBeta._id,
+          visitorId: 'v-b',
+          sessionId: 's-b2',
+          eventType: 'contact_form_submission',
+          page: '/contact',
+          timestamp: t0,
+          idempotencyKey: 'fresh-b2',
+        },
+        {
+          companyId: coBeta._id,
+          visitorId: 'v-b',
+          sessionId: 's-b3',
+          eventType: 'brochure_download',
+          page: '/brochure',
+          timestamp: t0,
+          idempotencyKey: 'fresh-b3',
+        },
+        // Gamma: 45 pts at T0+10 -> still valid at T0+31
+        {
+          companyId: coGamma._id,
+          visitorId: 'v-g',
+          sessionId: 's-g1',
+          eventType: 'contact_form_submission',
+          page: '/contact',
+          timestamp: t0Plus10,
+          idempotencyKey: 'fresh-g1',
+        },
+        {
+          companyId: coGamma._id,
+          visitorId: 'v-g',
+          sessionId: 's-g2',
+          eventType: 'brochure_download',
+          page: '/brochure',
+          timestamp: t0Plus10,
+          idempotencyKey: 'fresh-g2',
+        },
+      ]);
+
+      // Rep A is assigned only to coAlpha (Finance unassigned company stays inaccessible)
+      await Lead.create({
+        title: 'Rep A Fresh Deal',
+        companyId: coAlpha._id,
+        assignedTo: repA._id,
+        status: 'New',
+      });
+
+      const repUserObj = { id: String(repA._id), role: 'Sales Representative' };
+      const adminUserObj = { id: String(adminUser._id), role: 'Admin' };
+
+      // Rep A calls listCompanies: only coAlpha is refreshed and returned; inaccessible coUnassigned is NOT refreshed
+      const repListAt31 = await listCompanies(
+        repUserObj,
+        { intentClassification: 'Low Intent' },
+        { referenceTime: t0Plus31 }
+      );
+      assert.equal(repListAt31.items.length, 1);
+      assert.equal(String(repListAt31.items[0]._id), String(coAlpha._id));
+      assert.equal(repListAt31.items[0].intentScore, 20);
+      assert.equal(repListAt31.items[0].intentClassification, 'Low Intent');
+      const untouchedInaccessible = await Company.findById(coUnassigned._id);
+      assert.equal(untouchedInaccessible.intentScore, 85);
+
+      // Admin at T0+31: High Intent filter on industry=Tech matches 0 companies (both Alpha and Beta expired)
+      const adminHighAt31 = await listCompanies(
+        adminUserObj,
+        { industry: 'Tech', intentClassification: 'High Intent' },
+        { referenceTime: t0Plus31 }
+      );
+      assert.equal(adminHighAt31.items.length, 0);
+      assert.equal(adminHighAt31.pagination.total, 0);
+
+      // Admin at T0+31: Low Intent filter on industry=Tech finds Alpha (20), Beta (0), Delta (0) across pages
+      const adminLowPage1 = await listCompanies(
+        adminUserObj,
+        {
+          industry: 'Tech',
+          intentClassification: 'Low Intent',
+          sortBy: 'name',
+          sortOrder: 'asc',
+          page: 1,
+          limit: 2,
+        },
+        { referenceTime: t0Plus31 }
+      );
+      assert.equal(adminLowPage1.items.length, 2);
+      assert.equal(adminLowPage1.pagination.total, 3);
+      assert.equal(adminLowPage1.pagination.totalPages, 2);
+      assert.equal(adminLowPage1.items[0].name, 'Alpha Freshness Corp');
+      assert.equal(adminLowPage1.items[0].intentScore, 20);
+      assert.equal(adminLowPage1.items[1].name, 'Beta Aged Out Corp');
+      assert.equal(adminLowPage1.items[1].intentScore, 0);
+
+      // Admin at T0+31: search + Medium Intent finds Gamma (45)
+      const adminMedSearch = await listCompanies(
+        adminUserObj,
+        { search: 'Gamma', intentClassification: 'Medium Intent' },
+        { referenceTime: t0Plus31 }
+      );
+      assert.equal(adminMedSearch.items.length, 1);
+      assert.equal(adminMedSearch.items[0].intentScore, 45);
+
+      // End-to-end HTTP GET /api/companies against real current clock also refreshes aged scores cleanly
+      await Company.findByIdAndUpdate(coUnassigned._id, {
+        $set: { intentScore: 95, intentClassification: 'High Intent' },
+      });
+      const httpHighRes = await apiRequest(
+        baseUrl,
+        '/api/companies?industry=Finance&intentClassification=High%20Intent',
+        { cookie: adminCookie }
+      );
+      assert.equal(httpHighRes.status, 200);
+      assert.equal(httpHighRes.body.data.items.length, 0);
+      const httpLowRes = await apiRequest(
+        baseUrl,
+        '/api/companies?industry=Finance&intentClassification=Low%20Intent',
+        { cookie: adminCookie }
+      );
+      assert.equal(httpLowRes.status, 200);
+      assert.equal(httpLowRes.body.data.items.length, 1);
+      assert.equal(httpLowRes.body.data.items[0].intentScore, 0);
+    });
+
+    it('recovers Company intent score on duplicate idempotency retry and concurrent 11000 conflict without double-counting', async () => {
+      await seedDemoCompanies();
+      const apex = await Company.findOne({ demoKey: 'apex-manufacturing' });
+
+      const [apexTokenRes, luminaTokenRes] = await Promise.all([
+        apiRequest(baseUrl, '/api/activities/demo/token', {
+          method: 'POST',
+          body: { demoKey: 'apex-manufacturing' },
+        }),
+        apiRequest(baseUrl, '/api/activities/demo/token', {
+          method: 'POST',
+          body: { demoKey: 'lumina-jewels' },
+        }),
+      ]);
+      const apexToken = apexTokenRes.body.data.token;
+      const luminaToken = luminaTokenRes.body.data.token;
+
+      // Simulate scoring failure after Activity persistence on first submission
+      const firstPayload = {
+        companyToken: apexToken,
+        visitorId: 'vis-retry',
+        sessionId: 'ses-retry-1',
+        eventType: 'contact_form_submission',
+        page: '/contact',
+        eventMetadata: { source: 'retry-test' },
+        idempotencyKey: 'retry-recover-001',
+      };
+
+      await assert.rejects(
+        recordActivity(firstPayload, {
+          recalculateScore: async () => {
+            throw new Error('Simulated scoring outage');
+          },
+        }),
+        /Simulated scoring outage/
+      );
+
+      // Activity exists in DB, but Company score is still stale (0)
+      assert.equal(await Activity.countDocuments({ companyId: apex._id }), 1);
+      assert.equal((await Company.findById(apex._id)).intentScore, 0);
+
+      // Retry over HTTP with the same idempotencyKey recovers Company score cleanly
+      const retryHttp = await apiRequest(baseUrl, '/api/activities', {
+        method: 'POST',
+        body: firstPayload,
+      });
+      assert.equal(retryHttp.status, 200);
+      assert.equal(retryHttp.body.data.duplicate, true);
+      assert.equal(await Activity.countDocuments({ companyId: apex._id }), 1);
+      assert.equal((await Company.findById(apex._id)).intentScore, 30);
+
+      // Cross-company idempotency conflict still rejected (409) without altering other company
+      const conflictHttp = await apiRequest(baseUrl, '/api/activities', {
+        method: 'POST',
+        body: {
+          ...firstPayload,
+          companyToken: luminaToken,
+        },
+      });
+      assert.equal(conflictHttp.status, 409);
+
+      // Simulate concurrent duplicate 11000 race where Activity persisted without score update
+      const concurrentPayload = {
+        companyToken: apexToken,
+        visitorId: 'vis-retry',
+        sessionId: 'ses-retry-2',
+        eventType: 'pricing_page_visit',
+        page: '/pricing',
+        eventMetadata: { source: 'concurrent-race' },
+        idempotencyKey: 'retry-recover-concurrent-002',
+      };
+      await Activity.create({
+        companyId: apex._id,
+        visitorId: concurrentPayload.visitorId,
+        sessionId: concurrentPayload.sessionId,
+        eventType: concurrentPayload.eventType,
+        page: concurrentPayload.page,
+        eventMetadata: concurrentPayload.eventMetadata,
+        idempotencyKey: concurrentPayload.idempotencyKey,
+        timestamp: new Date(),
+      });
+      // Company score is still 30 before concurrent duplicate handler executes
+      assert.equal((await Company.findById(apex._id)).intentScore, 30);
+
+      const raceDupError = new Error('E11000 duplicate key error');
+      raceDupError.code = 11000;
+      const raceResult = await recordActivity(concurrentPayload, {
+        createActivity: async () => {
+          throw raceDupError;
+        },
+      });
+      // Notice wait: Activity.findOne runs first in normal execution; to exercise catch(11000),
+      // test by inserting during createActivity right before throwing 11000 on a fresh key!
+      assert.equal(raceResult.duplicate, true);
+      assert.equal((await Company.findById(apex._id)).intentScore, 50);
+      assert.equal(
+        (await Company.findById(apex._id)).intentClassification,
+        'Medium Intent'
+      );
+
+      // Explicit catch(11000) branch exercise: fresh key inserted concurrently mid-create
+      const exactRacePayload = {
+        companyToken: apexToken,
+        visitorId: 'vis-retry',
+        sessionId: 'ses-retry-3',
+        eventType: 'pricing_page_visit',
+        page: '/pricing',
+        eventMetadata: { source: 'exact-11000-race' },
+        idempotencyKey: 'retry-recover-exact-race-003',
+      };
+      const exactRaceResult = await recordActivity(exactRacePayload, {
+        createActivity: async (doc) => {
+          await Activity.create(doc);
+          const dupErr = new Error('E11000 duplicate key error');
+          dupErr.code = 11000;
+          throw dupErr;
+        },
+      });
+      assert.equal(exactRaceResult.duplicate, true);
+      assert.equal(await Activity.countDocuments({ companyId: apex._id }), 3);
+      assert.equal((await Company.findById(apex._id)).intentScore, 70);
+      assert.equal(
+        (await Company.findById(apex._id)).intentClassification,
+        'High Intent'
+      );
     });
   });
 });

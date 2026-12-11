@@ -319,3 +319,88 @@ export async function getAuthorizedCompanyIntentBreakdown(
     breakdown,
   };
 }
+
+const DEFAULT_REFRESH_CHUNK_SIZE = 200;
+
+/**
+ * Batch-refresh persisted Company intentScore and intentClassification against the
+ * current rolling 30-day window in bounded chunks so Company listings and intent filters
+ * stay synchronized without an N+1 query pattern.
+ */
+export async function refreshCompanyIntentScores(
+  companies = [],
+  { referenceTime = new Date(), chunkSize = DEFAULT_REFRESH_CHUNK_SIZE } = {}
+) {
+  if (!Array.isArray(companies) || companies.length === 0) {
+    return 0;
+  }
+
+  const normalizedChunkSize =
+    Number.isInteger(chunkSize) && chunkSize > 0
+      ? chunkSize
+      : DEFAULT_REFRESH_CHUNK_SIZE;
+  const { windowStart, windowEnd } = resolveScoringWindow(referenceTime);
+  let updatedCount = 0;
+
+  for (let offset = 0; offset < companies.length; offset += normalizedChunkSize) {
+    const chunk = companies.slice(offset, offset + normalizedChunkSize);
+    const chunkIds = chunk.map((company) => company._id);
+
+    const chunkActivities = await Activity.find({
+      companyId: { $in: chunkIds },
+      timestamp: {
+        $gte: windowStart,
+        $lte: windowEnd,
+      },
+    })
+      .select('_id companyId visitorId sessionId eventType timestamp idempotencyKey')
+      .sort({ timestamp: 1, _id: 1 })
+      .lean();
+
+    const activitiesByCompany = new Map();
+    for (const activity of chunkActivities) {
+      const key = String(activity.companyId);
+      const list = activitiesByCompany.get(key);
+      if (list) {
+        list.push(activity);
+      } else {
+        activitiesByCompany.set(key, [activity]);
+      }
+    }
+
+    const bulkOperations = [];
+    for (const company of chunk) {
+      const breakdown = computeIntentScoreFromActivities(
+        company._id,
+        activitiesByCompany.get(String(company._id)) || [],
+        { windowStart, windowEnd }
+      );
+
+      if (
+        company.intentScore !== breakdown.finalScore ||
+        company.intentClassification !== breakdown.classification
+      ) {
+        bulkOperations.push({
+          updateOne: {
+            filter: { _id: company._id },
+            update: {
+              $set: {
+                intentScore: breakdown.finalScore,
+                intentClassification: breakdown.classification,
+              },
+            },
+          },
+        });
+      }
+    }
+
+    if (bulkOperations.length > 0) {
+      const writeResult = await Company.bulkWrite(bulkOperations, {
+        ordered: false,
+      });
+      updatedCount += writeResult.modifiedCount ?? bulkOperations.length;
+    }
+  }
+
+  return updatedCount;
+}
