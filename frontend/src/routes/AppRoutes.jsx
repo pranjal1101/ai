@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import HomePage from '../pages/HomePage';
+import { useAuth } from '../hooks/useAuth';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import RoleAccessPage from '../pages/auth/RoleAccessPage';
@@ -18,12 +18,18 @@ import AccountPage from '../pages/profile/AccountPage';
 import TasksPage from '../pages/tasks/TasksPage';
 import ProtectedRoute from './ProtectedRoute';
 
+function RootRedirect() {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return <div className="mp-app-loading" role="status">Loading MarketPulse…</div>;
+  return <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />;
+}
+
 const CRM_ALLOWED_ROLES = ['Admin', 'Sales Representative'];
 
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/" element={<RootRedirect />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
