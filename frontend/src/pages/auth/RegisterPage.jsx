@@ -57,7 +57,7 @@ export default function RegisterPage() {
         email: email.trim(),
         password,
       });
-      navigate('/account', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (error) {
       setSubmitError(formatRegistrationError(error));
     } finally {
