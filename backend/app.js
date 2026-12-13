@@ -7,6 +7,11 @@ import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
 
+// Render terminates TLS at its proxy; trust only the first proxy hop for client IPs.
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 /**
  * Parse comma-separated allowed frontend origins from FRONTEND_URL.
  */
