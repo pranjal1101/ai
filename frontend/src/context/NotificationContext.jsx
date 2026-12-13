@@ -35,6 +35,7 @@ export function NotificationProvider({ children }) {
   const [state, setState] = useState(INITIAL_STATE);
   const [socketStatus, setSocketStatus] = useState('disconnected');
   const activeUserIdRef = useRef(null);
+  const hasConnectedBeforeRef = useRef(false);
   const currentUserId = isAuthenticated ? extractUserId(user) : null;
 
   const loadNotifications = useCallback(
@@ -126,7 +127,8 @@ export function NotificationProvider({ children }) {
         return;
       }
       setSocketStatus('connected');
-      syncFromServer();
+      if (hasConnectedBeforeRef.current) syncFromServer();
+      hasConnectedBeforeRef.current = true;
     });
 
     socket.on('disconnect', () => {
