@@ -32,6 +32,18 @@ export function createRateLimiter({ windowMs, max, message, keyGenerator = getCl
 
 const accountKey = (req) => `${getClientKey(req)}:${String(req.body?.email || '').trim().toLowerCase()}`;
 
+export const loginIpRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  message: 'Too many sign-in requests from this network. Please try again later.',
+});
+
+export const registrationIpRateLimit = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 100,
+  message: 'Too many registration requests from this network. Please try again later.',
+});
+
 export const loginRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
