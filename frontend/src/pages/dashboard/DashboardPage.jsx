@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Activity, Building2, Contact, TrendingUp, Users, Wallet } from 'lucide-react';
 import DashboardCharts from '../../components/charts/DashboardCharts';
 import AppHeader from '../../components/layout/AppHeader';
 import { useAuth } from '../../hooks/useAuth';
@@ -9,22 +10,22 @@ import {
   normalizeDashboardAnalytics,
 } from '../../utils/crmHelpers';
 
+const icons = [Building2, Contact, Users, TrendingUp, Activity, Users, TrendingUp, Wallet];
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const [analytics, setAnalytics] = useState(() => normalizeDashboardAnalytics());
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const loadAnalytics = useCallback(async () => {
+  const loadAnalytics = useCallback(async (force = false) => {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const res = await fetchDashboardAnalytics();
+      const res = await fetchDashboardAnalytics({ force });
       setAnalytics(normalizeDashboardAnalytics(res.data));
     } catch (error) {
-      setErrorMessage(
-        extractApiErrorMessage(error, 'Failed to load dashboard analytics.')
-      );
+      setErrorMessage(extractApiErrorMessage(error, 'Failed to load dashboard analytics.'));
     } finally {
       setIsLoading(false);
     }
@@ -32,102 +33,59 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let cancelled = false;
-
     fetchDashboardAnalytics()
-      .then((res) => {
-        if (cancelled) return;
-        setAnalytics(normalizeDashboardAnalytics(res.data));
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        setErrorMessage(
-          extractApiErrorMessage(error, 'Failed to load dashboard analytics.')
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+      .then((res) => { if (!cancelled) setAnalytics(normalizeDashboardAnalytics(res.data)); })
+      .catch((error) => { if (!cancelled) setErrorMessage(extractApiErrorMessage(error, 'Failed to load dashboard analytics.')); })
+      .finally(() => { if (!cancelled) setIsLoading(false); });
+    return () => { cancelled = true; };
   }, []);
 
   const canLinkCompanies = ['Admin', 'Sales Representative'].includes(user?.role);
   const canLinkCampaigns = ['Admin', 'Marketing Manager'].includes(user?.role);
   const { summary, charts, scope } = analytics;
-
-  const kpiCards = [
-    { label: 'Total Companies', value: summary.totalCompanies },
-    { label: 'Total Contacts', value: summary.totalContacts },
-    { label: 'Total Leads', value: summary.totalLeads },
-    { label: 'High-Intent Companies', value: summary.highIntentCompanies },
-    { label: 'Active Campaigns', value: summary.activeCampaigns },
-    { label: 'Converted Leads', value: summary.convertedLeads },
-    { label: 'Conversion Rate', value: `${summary.conversionRate}%` },
-    {
-      label: 'Revenue Pipeline',
-      value: formatCurrencyUsd(summary.revenuePipeline),
-    },
+  const cards = [
+    ['Total companies', summary.totalCompanies],
+    ['Total contacts', summary.totalContacts],
+    ['Total leads', summary.totalLeads],
+    ['High-intent accounts', summary.highIntentCompanies],
+    ['Active campaigns', summary.activeCampaigns],
+    ['Converted leads', summary.convertedLeads],
+    ['Conversion rate', `${summary.conversionRate}%`],
+    ['Revenue pipeline', formatCurrencyUsd(summary.revenuePipeline)],
   ];
 
   return (
     <div className="mp-shell">
       <AppHeader />
       <main className="mp-main">
-        <section className="mp-card">
-          <div className="mp-section-header">
-            <div>
-              <h1 className="mp-heading">Analytics Dashboard</h1>
-              <p className="mp-lead">
-                Live pipeline, account-intent, and campaign metrics scoped to your{' '}
-                <strong>{user?.role}</strong> permissions.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="mp-btn mp-btn--compact"
-              disabled={isLoading}
-              onClick={loadAnalytics}
-            >
-              {isLoading ? 'Refreshing...' : 'Refresh Dashboard'}
-            </button>
+        <div className="mp-page-heading">
+          <div>
+            <span className="mp-eyebrow">WORKSPACE OVERVIEW</span>
+            <h1 className="mp-heading">Good to see you, {user?.name?.split(' ')[0] || 'there'}</h1>
+            <p className="mp-lead">Here’s what’s happening across your accounts and sales pipeline.</p>
           </div>
+          <button type="button" className="mp-btn mp-btn--primary mp-refresh-button" disabled={isLoading} onClick={() => loadAnalytics(true)}>
+            {isLoading ? 'Updating…' : 'Refresh data'}
+          </button>
+        </div>
 
-          {scope.isUnmappedManager && (
-            <div className="mp-alert mp-alert--error" role="status">
-              Your Sales Manager account currently has no assigned team scope, so analytics fail closed with empty results.
-            </div>
-          )}
+        {scope.isUnmappedManager && <div className="mp-alert mp-alert--warning" role="status">Your Sales Manager account has no assigned team scope yet. Analytics are safely limited until a team is assigned.</div>}
 
-          {isLoading ? (
-            <p className="mp-empty-state" role="status">
-              Loading dashboard analytics...
-            </p>
-          ) : errorMessage ? (
-            <div className="mp-alert mp-alert--error" role="alert">
-              {errorMessage}
-            </div>
-          ) : (
-            <div className="mp-kpi-grid">
-              {kpiCards.map((card) => (
-                <div key={card.label} className="mp-kpi-card">
-                  <span className="mp-kpi-label">{card.label}</span>
-                  <span className="mp-kpi-value">{card.value}</span>
-                </div>
-              ))}
-            </div>
-          )}
+        {errorMessage && <div className="mp-alert mp-alert--error" role="alert">{errorMessage}</div>}
+
+        <section className="mp-kpi-grid mp-kpi-grid--dashboard" aria-label="Business summary">
+          {cards.map(([label, value], index) => {
+            const Icon = icons[index];
+            return <article key={label} className="mp-kpi-card">
+              <div className="mp-kpi-top"><span className="mp-kpi-label">{label}</span><span className="mp-kpi-icon"><Icon size={17} /></span></div>
+              <span className="mp-kpi-value">{isLoading && !analytics ? '—' : value}</span>
+            </article>;
+          })}
         </section>
 
-        {!isLoading && !errorMessage && (
-          <DashboardCharts
-            charts={charts}
-            scope={scope}
-            canLinkCompanies={canLinkCompanies}
-            canLinkCampaigns={canLinkCampaigns}
-          />
-        )}
+        {isLoading && <div className="mp-loading-note"><span className="mp-loading-dot" /> Updating workspace metrics…</div>}
+
+        {!isLoading && !errorMessage && <DashboardCharts charts={charts} scope={scope} canLinkCompanies={canLinkCompanies} canLinkCampaigns={canLinkCampaigns} />}
       </main>
     </div>
   );
