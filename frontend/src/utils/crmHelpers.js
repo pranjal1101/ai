@@ -322,12 +322,12 @@ export function buildCampaignMatchingQuery(criteria = {}) {
   return params;
 }
 
-export function formatCurrencyUsd(amount) {
-  const numeric = Number(amount || 0);
+export function formatCurrencyInr(amount) {
+  const numeric = Number(amount ?? 0);
   if (!Number.isFinite(numeric)) {
-    return '$0';
+    return '₹0';
   }
-  return `$${numeric.toLocaleString()}`;
+  return `₹${numeric.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }
 
 export function normalizeDashboardAnalytics(data = {}) {
