@@ -85,22 +85,25 @@ export default function DashboardCharts({
                   nameKey="industry"
                   cx="50%"
                   cy="43%"
-                  outerRadius={100}
+                  outerRadius={88}
                   minAngle={2}
-                  labelLine={{ stroke: '#64748b', strokeWidth: 1, length: 20, length2: 16 }}
-                  label={({ x, y, value }) => (
-                    <text
-                      x={x}
-                      y={y}
-                      fill="#475569"
-                      textAnchor={x > 180 ? 'start' : 'end'}
-                      dominantBaseline="central"
-                      fontSize={12}
-                      fontWeight={600}
-                    >
-                      {value}
-                    </text>
-                  )}
+                  labelLine={{ stroke: '#64748b', strokeWidth: 1, length: 34, length2: 28 }}
+                  label={({ x, y, cx, value }) => {
+                    const side = x >= cx ? 1 : -1;
+                    return (
+                      <text
+                        x={x + side * 12}
+                        y={y}
+                        fill="#475569"
+                        textAnchor={side > 0 ? 'start' : 'end'}
+                        dominantBaseline="central"
+                        fontSize={13}
+                        fontWeight={600}
+                      >
+                        {value}
+                      </text>
+                    );
+                  }}
                 >
                   {companiesByIndustry.map((entry, idx) => (
                     <Cell
