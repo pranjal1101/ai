@@ -23,154 +23,26 @@ const CRM_ALLOWED_ROLES = ['Admin', 'Sales Representative'];
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/status" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
-
-      <Route
-        path="/account"
-        element={
-          <ProtectedRoute>
-            <AccountPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/companies"
-        element={
-          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
-            <CompaniesPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/companies/:id"
-        element={
-          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
-            <CompanyDetailPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/contacts"
-        element={
-          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
-            <ContactsPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/contacts/:id"
-        element={
-          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
-            <ContactDetailPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/leads"
-        element={
-          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
-            <LeadsPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/leads/:id"
-        element={
-          <ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}>
-            <LeadDetailPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/tasks"
-        element={
-          <ProtectedRoute
-            allowedRoles={['Admin', 'Sales Manager', 'Sales Representative']}
-          >
-            <TasksPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/notifications"
-        element={
-          <ProtectedRoute>
-            <NotificationsPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/sales"
-        element={
-          <ProtectedRoute
-            allowedRoles={['Admin', 'Sales Manager', 'Sales Representative']}
-          >
-            <RoleAccessPage
-              title="Sales Access"
-              description="Role-protected sales workspace entry point. Team analytics and manager assignments will expand in later milestones."
-              allowedRoles={['Admin', 'Sales Manager', 'Sales Representative']}
-            />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/campaigns"
-        element={
-          <ProtectedRoute allowedRoles={['Admin', 'Marketing Manager']}>
-            <CampaignsPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/campaigns/:id"
-        element={
-          <ProtectedRoute allowedRoles={['Admin', 'Marketing Manager']}>
-            <CampaignDetailPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/marketing"
-        element={<Navigate to="/campaigns" replace />}
-      />
-
-      <Route
-        path="/admin"
-        element={
-          <ProtectedRoute allowedRoles={['Admin']}>
-            <RoleAccessPage
-              title="Administration Access"
-              description="Administrator-only entry point. User administration screens will be implemented in later modules."
-              allowedRoles={['Admin']}
-            />
-          </ProtectedRoute>
-        }
-      />
-
+      <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
+      <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+      <Route path="/companies" element={<ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}><CompaniesPage /></ProtectedRoute>} />
+      <Route path="/companies/:id" element={<ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}><CompanyDetailPage /></ProtectedRoute>} />
+      <Route path="/contacts" element={<ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}><ContactsPage /></ProtectedRoute>} />
+      <Route path="/contacts/:id" element={<ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}><ContactDetailPage /></ProtectedRoute>} />
+      <Route path="/leads" element={<ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}><LeadsPage /></ProtectedRoute>} />
+      <Route path="/leads/:id" element={<ProtectedRoute allowedRoles={CRM_ALLOWED_ROLES}><LeadDetailPage /></ProtectedRoute>} />
+      <Route path="/tasks" element={<ProtectedRoute allowedRoles={['Admin', 'Sales Manager', 'Sales Representative']}><TasksPage /></ProtectedRoute>} />
+      <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
+      <Route path="/sales" element={<ProtectedRoute allowedRoles={['Admin', 'Sales Manager', 'Sales Representative']}><RoleAccessPage title="Sales workspace" description="Sales workspace and team pipeline." allowedRoles={['Admin', 'Sales Manager', 'Sales Representative']} /></ProtectedRoute>} />
+      <Route path="/campaigns" element={<ProtectedRoute allowedRoles={['Admin', 'Marketing Manager']}><CampaignsPage /></ProtectedRoute>} />
+      <Route path="/campaigns/:id" element={<ProtectedRoute allowedRoles={['Admin', 'Marketing Manager']}><CampaignDetailPage /></ProtectedRoute>} />
+      <Route path="/marketing" element={<Navigate to="/campaigns" replace />} />
+      <Route path="/admin" element={<ProtectedRoute allowedRoles={['Admin']}><RoleAccessPage title="Administration" description="Administrator workspace." allowedRoles={['Admin']} /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
