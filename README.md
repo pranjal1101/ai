@@ -1,288 +1,171 @@
 # MarketPulse
 
-**MarketPulse** is a CRM and account-intelligence platform built on the MERN stack.
+**MarketPulse** is a B2B sales intelligence and CRM platform that tracks company activities, identifies buying intent, manages leads and campaigns, and helps sales teams prioritize potential customers.
 
----
+## Features
 
-## 1. Project Overview & Purpose
+- Role-based access for Admin, Sales Manager, Sales Representative and Marketing Manager.
+- Company, contact and lead management with assignment and auditable lead status history.
+- Demonstration ERP website activity tracking with server-issued company tokens and idempotent event ingestion.
+- Rolling 30-day buying-intent scoring with score breakdowns and Low/Medium/High classifications.
+- Campaign management, audience targeting and account associations.
+- Database-backed analytics dashboard and role-aware data scopes.
+- Follow-up task management, persistent notifications and authenticated Socket.IO delivery.
+- Automated backend, frontend and end-to-end regression tests.
 
-MarketPulse enables B2B teams to manage companies, contacts, leads, website visitor activities, buying intent scores, marketing campaigns, analytics, follow-up tasks, and real-time notifications from a unified web application.
+## Technology
 
-### Supported Application Roles (Planned)
+- **Frontend:** React, Vite, React Router, Axios, Recharts, Socket.IO Client.
+- **Backend:** Node.js (ES modules), Express, Mongoose, MongoDB, JWT, bcrypt, Socket.IO.
+- **Demo ERP:** Vite-based demonstration site that sends activity events to the backend.
+- **Deployment target:** Vercel (frontend + demo ERP), Render (API), MongoDB Atlas (database).
 
-1. **Admin** — System-wide administration and user management
-2. **Sales Manager** — Sales team oversight, permitted accounts, and sales analytics
-3. **Sales Representative** — Assigned companies, leads, and follow-up tasks
-4. **Marketing Manager** — Campaigns, target audience filtering, and marketing analytics
-
----
-
-## 2. Technology Stack
-
-### Backend
-- **Node.js** (ES Modules)
-- **Express.js**
-- **MongoDB** & **Mongoose** (installed in M1; database connection and schemas scheduled for M2)
-- **Socket.IO** (server structure prepared in M1; authenticated notifications scheduled for M9)
-- **dotenv** & **cors**
-- **bcrypt** & **jsonwebtoken** (installed in M1; authentication scheduled for M3)
-- **nodemon** (development auto-restart)
-
-### Frontend
-- **React** (JSX) with **Vite**
-- **React Router** (`react-router-dom`)
-- **Axios**
-- **Recharts** (installed in M1; analytics visualizations scheduled for M8)
-- **Lucide React** + **CSS Custom Property Design Tokens** (`src/styles/tokens.css`)
-
----
-
-## 3. Architecture Overview
-
-MarketPulse follows a **Modular Monolith Architecture with a Layered Backend**.
-
-- **Backend layers:** `routes` → `middleware` → `controllers` → `services` → `models` (plus `config` and `utils`)
-- **Frontend layers:** `pages`, `components`, `services`, `context`, `hooks`, `routes`, `utils`, `styles`, and `assets`
-
-Authoritative planning and design documents:
-- [ARCHITECTURE.md](./ARCHITECTURE.md)
-- [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)
-- [IMPLEMENTATION_PROGRESS.md](./IMPLEMENTATION_PROGRESS.md)
-
----
-
-## 4. Repository Folder Structure
+## Repository layout
 
 ```text
 ai/
-├── backend/
-│   ├── config/
-│   │   └── socket.js
-│   ├── controllers/
-│   │   └── healthController.js
-│   ├── middleware/
-│   │   └── errorMiddleware.js
-│   ├── models/
-│   │   └── .gitkeep
-│   ├── routes/
-│   │   └── healthRoutes.js
-│   ├── services/
-│   │   └── .gitkeep
-│   ├── utils/
-│   │   └── .gitkeep
-│   ├── .env.example
-│   ├── app.js
-│   ├── package.json
-│   ├── package-lock.json
-│   └── server.js
-├── frontend/
-│   ├── public/
-│   │   └── favicon.svg
-│   ├── src/
-│   │   ├── assets/
-│   │   │   └── .gitkeep
-│   │   ├── components/
-│   │   │   ├── charts/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── common/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── forms/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── layout/
-│   │   │   │   └── .gitkeep
-│   │   │   └── tables/
-│   │   │       └── .gitkeep
-│   │   ├── context/
-│   │   │   └── .gitkeep
-│   │   ├── hooks/
-│   │   │   └── .gitkeep
-│   │   ├── pages/
-│   │   │   ├── auth/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── campaigns/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── companies/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── contacts/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── dashboard/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── leads/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── notifications/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── profile/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── tasks/
-│   │   │   │   └── .gitkeep
-│   │   │   ├── users/
-│   │   │   │   └── .gitkeep
-│   │   │   └── HomePage.jsx
-│   │   ├── routes/
-│   │   │   └── AppRoutes.jsx
-│   │   ├── services/
-│   │   │   ├── api.js
-│   │   │   └── healthService.js
-│   │   ├── styles/
-│   │   │   └── tokens.css
-│   │   ├── utils/
-│   │   │   └── .gitkeep
-│   │   ├── App.jsx
-│   │   ├── index.css
-│   │   └── main.jsx
-│   ├── .env.example
-│   ├── .gitignore
-│   ├── .oxlintrc.json
-│   ├── index.html
-│   ├── package.json
-│   ├── package-lock.json
-│   └── vite.config.js
-├── .gitignore
+├── backend/       # Express API, models, services and tests
+├── frontend/      # Main React application
+├── demo-erp/      # Website activity demonstration
+├── .github/       # CI workflows
 ├── ARCHITECTURE.md
 ├── IMPLEMENTATION_PLAN.md
 ├── IMPLEMENTATION_PROGRESS.md
-└── README.md
+└── DEPLOYMENT.md
 ```
 
----
+## Requirements
 
-## 5. Prerequisites
+- Node.js 22 (CI uses Node.js 22)
+- npm
+- MongoDB 7+ for local development and tests
+- Git
 
-- **Node.js** (v20.19.0+ or v22.12.0+; verified with v26.13.1)
-- **npm** (v10+ recommended; verified with v11.20.0)
-- **Git**
+## Local setup
 
----
+Install dependencies separately:
 
-## 6. Installation
+```bash
+cd backend && npm ci
+cd ../frontend && npm ci
+cd ../demo-erp && npm ci
+```
 
-Install backend and frontend dependencies separately:
+Create local environment files from the examples:
+
+- `backend/.env.example` → `backend/.env`
+- `frontend/.env.example` → `frontend/.env`
+- `demo-erp/.env.example` → `demo-erp/.env`
+
+Set a local MongoDB connection string and strong, distinct development secrets in `backend/.env`. Never commit real `.env` files or secrets.
+
+### Start the applications
+
+Run each command in a separate terminal:
+
+```bash
+# Terminal 1
+cd backend
+npm run dev
+
+# Terminal 2
+cd frontend
+npm run dev
+
+# Terminal 3
+cd demo-erp
+npm run dev
+```
+
+Local URLs:
+
+- Main app: http://localhost:5173
+- Backend health: http://localhost:5000/api/health
+- Demo ERP: http://localhost:5174
+
+The backend must connect to MongoDB before it starts accepting requests.
+
+## Tests, lint and production builds
+
+Run the backend suite with MongoDB available and a dedicated test database URI:
 
 ```bash
 cd backend
-npm install
+TEST_MONGODB_URI=mongodb://127.0.0.1:27017/marketpulse_test npm test
 ```
+
+On Windows PowerShell, set the variable first:
+
+```powershell
+$env:TEST_MONGODB_URI="mongodb://127.0.0.1:27017/marketpulse_test"
+npm test
+```
+
+Frontend:
 
 ```bash
 cd frontend
-npm install
-```
-
----
-
-## 7. Environment Setup
-
-Create local `.env` files from the provided `.env.example` templates. Never commit `.env` files.
-
-### Backend (`backend/.env`)
-
-Copy `backend/.env.example` to `backend/.env`:
-
-```env
-PORT=5000
-NODE_ENV=development
-FRONTEND_URL=http://localhost:5173
-```
-
-### Frontend (`frontend/.env`)
-
-Copy `frontend/.env.example` to `frontend/.env`:
-
-```env
-VITE_API_BASE_URL=http://localhost:5000/api
-```
-
----
-
-## 8. Running the Application Locally
-
-### Start the Backend
-
-From `backend/`:
-
-```bash
-# Development mode (auto-restarts on file changes via nodemon)
-npm run dev
-
-# Standard Node startup
-npm start
-```
-
-### Start the Frontend
-
-From `frontend/`:
-
-```bash
-# Start Vite development server
-npm run dev
-
-# Create production build
+npm test
+npm run lint
 npm run build
 ```
 
-### Local Development URLs
+Demo ERP:
 
-- **Frontend:** `http://localhost:5173`
-- **Backend API Base:** `http://localhost:5000`
-- **Backend Health Check:** `http://localhost:5000/api/health`
-
----
-
-## 9. Backend Health-Check Endpoint
-
-`GET /api/health`
-
-Returns HTTP `200` with JSON:
-
-```json
-{
-  "success": true,
-  "message": "MarketPulse backend is running",
-  "data": {
-    "status": "healthy"
-  }
-}
+```bash
+cd demo-erp
+npm test
+npm run lint
+npm run build
 ```
 
----
+The GitHub Actions workflow runs these checks for pull requests to `main` and pushes to `main`.
 
-## 10. Current M1 Implementation Scope & Future Milestone Boundaries
+## Environment variables
 
-Only **Milestone M1 (Project Initialization and Environment Setup)** is implemented on this branch:
-- Backend Express server, environment loading, CORS, Socket.IO server setup, `/api/health` endpoint, and basic 404/error handling.
-- Frontend React + Vite application, React Router, Axios API client, CSS design tokens, and the initial MarketPulse connectivity status screen.
-- Root `.gitignore`, `README.md`, `.env.example` templates, and Git conventions.
-- Intentionally empty future-milestone folders contain `.gitkeep` files only; no placeholder business code is included.
+### Backend
 
-**Out of scope for M1 (scheduled for future milestones M2–M12):**
-- **M2:** MongoDB connection and Mongoose schemas/models (`User`, `Company`, `Contact`, `Lead`, `Activity`, `Campaign`, `CampaignAccount`, `Task`, `Notification`)
-- **M3:** User registration, login, bcrypt password hashing, JWT authentication, RBAC, and protected routes
-- **M4–M9:** CRM CRUD, website activity tracking, buying intent scoring, campaign management, analytics dashboard, tasks, and real-time Socket.IO notifications
-- **M10–M12:** QA test suite, deployment, and optional AI extensions
+See `backend/.env.example`. Important values:
 
----
+| Variable | Purpose |
+|---|---|
+| `MONGODB_URI` | MongoDB connection string |
+| `JWT_SECRET` | JWT signing secret (at least 32 characters) |
+| `JWT_EXPIRES_IN` | JWT lifetime |
+| `ACTIVITY_TOKEN_SECRET` | Separate secret for demo activity tokens |
+| `ADMIN_BOOTSTRAP_TOKEN` | Secret for initial Admin bootstrap |
+| `FRONTEND_URL` | Comma-separated allowed frontend origins |
+| `DEMO_SITE_URL` | Comma-separated allowed demo-site origins |
+| `COOKIE_SAME_SITE` | Cookie policy: lax, strict or none |
+| `PORT` | HTTP server port (provided by hosting platform in production) |
 
-## 11. Development Workflow & Git Conventions
+### Frontend and demo ERP
 
-MarketPulse follows a milestone-based workflow:
-1. Inspect the repository and approved planning documents before starting each milestone.
-2. Work on a dedicated feature branch created from `main` (never commit or push directly to `main`).
-3. Implement, test locally, and verify integration before committing.
-4. Push the feature branch for independent code review before merging via pull request.
+Set `VITE_API_BASE_URL` to the backend API base URL, including `/api`, for example:
 
-### Branch Naming Conventions
+```env
+VITE_API_BASE_URL=https://your-api.example.com/api
+```
 
-- `feature/m1-project-setup`
-- `feature/m2-database-foundation`
-- `feature/m3-authentication`
-- `feature/company-management`
-- `feature/lead-management`
+Only public configuration belongs in Vite variables. Never put server secrets in `VITE_*` variables.
 
-### Commit Message Conventions
+## Documentation
 
-Use clear, scoped prefixes:
-- `chore: initialize backend foundation`
-- `chore: initialize frontend foundation`
-- `feat: add backend health endpoint`
-- `feat: add frontend backend connectivity`
-- `docs: add project setup instructions`
+- [Architecture](./ARCHITECTURE.md)
+- [Implementation plan](./IMPLEMENTATION_PLAN.md)
+- [Implementation progress and verification status](./IMPLEMENTATION_PROGRESS.md)
+- [Production deployment guide](./DEPLOYMENT.md)
+
+## Current release status
+
+M0–M10 implementation is merged to `main`. M11 deployment preparation is on the `deployment/m11-ci-and-release-prep` branch; live hosting setup and production smoke tests still require provider account access and production credentials. M12 AI extensions are optional and are not part of the core release.
+
+## Security notes
+
+- Use distinct, randomly generated secrets for JWT and activity tokens.
+- Keep production secrets in hosting-provider environment settings, never in Git.
+- Use HTTPS in production.
+- Restrict MongoDB Atlas network access and use a least-privilege database user.
+- Keep `FRONTEND_URL` and `DEMO_SITE_URL` restricted to exact trusted origins.
+- The application uses HttpOnly authentication cookies; configure cross-site cookie settings and custom domains deliberately.
+- Use a dedicated database containing a `test` token for automated test cleanup. Never point test helpers at production.
