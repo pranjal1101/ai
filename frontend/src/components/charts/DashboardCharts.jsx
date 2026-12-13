@@ -76,23 +76,23 @@ export default function DashboardCharts({
             No companies available in your scope yet.
           </p>
         ) : (
-          <div className="mp-chart-container" style={{ height: 360 }}>
+          <div className="mp-chart-container" style={{ height: 420 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <PieChart margin={{ top: 12, right: 24, bottom: 64, left: 24 }}>
+              <PieChart margin={{ top: 24, right: 32, bottom: 88, left: 32 }}>
                 <Pie
                   data={companiesByIndustry}
                   dataKey="count"
                   nameKey="industry"
                   cx="50%"
-                  cy="43%"
+                  cy="45%"
                   outerRadius={88}
                   minAngle={2}
-                  labelLine={{ stroke: '#64748b', strokeWidth: 1, length: 34, length2: 28 }}
+                  labelLine={{ stroke: '#64748b', strokeWidth: 1, length: 22, length2: 18 }}
                   label={({ x, y, cx, value }) => {
                     const side = x >= cx ? 1 : -1;
                     return (
                       <text
-                        x={x + side * 12}
+                        x={x + side * 10}
                         y={y}
                         fill="#475569"
                         textAnchor={side > 0 ? 'start' : 'end'}
