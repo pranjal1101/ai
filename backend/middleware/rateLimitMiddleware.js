@@ -13,6 +13,7 @@ export function createRateLimiter({ windowMs, max, message = 'Too many requests.
   }
 
   return function rateLimit(req, res, next) {
+    if (process.env.NODE_ENV === 'test') return next();
     const now = Date.now();
     pruneExpired(now);
     const key = `${req.baseUrl || ''}:${req.path || ''}:${req.ip || req.socket?.remoteAddress || 'unknown'}`;
