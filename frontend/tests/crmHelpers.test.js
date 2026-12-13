@@ -284,8 +284,8 @@ describe('Frontend M4 CRM helpers and validators', () => {
       }
     );
 
-    assert.equal(formatCurrencyUsd(45000), '$45,000');
-    assert.equal(formatCurrencyUsd(null), '$0');
+    assert.equal(formatCurrencyUsd(45000), '₹45,000');
+    assert.equal(formatCurrencyUsd(null), '₹0');
 
     const emptyAnalytics = normalizeDashboardAnalytics({});
     assert.equal(emptyAnalytics.summary.totalCompanies, 0);

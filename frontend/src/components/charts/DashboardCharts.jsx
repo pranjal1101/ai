@@ -14,17 +14,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatCurrencyUsd, getIntentTone } from '../../utils/crmHelpers';
+import { formatCurrencyInr, getIntentTone } from '../../utils/crmHelpers';
 import StatusBadge from '../common/StatusBadge';
-
-const INDUSTRY_COLORS = [
-  '#1e40af',
-  '#059669',
-  '#d97706',
-  '#7c3aed',
-  '#0891b2',
-  '#dc2626',
-];
 
 export default function DashboardCharts({
   charts,
@@ -32,6 +23,8 @@ export default function DashboardCharts({
   canLinkCompanies = false,
   canLinkCampaigns = false,
 }) {
+  const INDUSTRY_COLORS = ['#1e40af', '#059669', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#0f766e', '#ea580c', '#4f46e5', '#0d9488'];
+
   const {
     leadsByStatus = [],
     companiesByIndustry = [],
@@ -83,17 +76,31 @@ export default function DashboardCharts({
             No companies available in your scope yet.
           </p>
         ) : (
-          <div className="mp-chart-container">
+          <div className="mp-chart-container" style={{ height: 360 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
+              <PieChart margin={{ top: 12, right: 24, bottom: 64, left: 24 }}>
                 <Pie
                   data={companiesByIndustry}
                   dataKey="count"
                   nameKey="industry"
                   cx="50%"
-                  cy="50%"
-                  outerRadius={82}
-                  label
+                  cy="43%"
+                  outerRadius={100}
+                  minAngle={2}
+                  labelLine={{ stroke: '#64748b', strokeWidth: 1, length: 20, length2: 16 }}
+                  label={({ x, y, value }) => (
+                    <text
+                      x={x}
+                      y={y}
+                      fill="#475569"
+                      textAnchor={x > 180 ? 'start' : 'end'}
+                      dominantBaseline="central"
+                      fontSize={12}
+                      fontWeight={600}
+                    >
+                      {value}
+                    </text>
+                  )}
                 >
                   {companiesByIndustry.map((entry, idx) => (
                     <Cell
@@ -102,8 +109,12 @@ export default function DashboardCharts({
                     />
                   ))}
                 </Pie>
-                <Tooltip />
-                <Legend />
+                <Tooltip formatter={(value) => [value, 'Companies']} />
+                <Legend
+                  verticalAlign="bottom"
+                  align="center"
+                  wrapperStyle={{ fontSize: 12, paddingTop: 12 }}
+                />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -276,7 +287,7 @@ export default function DashboardCharts({
                     <td>{rep.totalAssignedLeads}</td>
                     <td>{rep.convertedLeads}</td>
                     <td>{rep.conversionRate}%</td>
-                    <td>{formatCurrencyUsd(rep.openPipelineValue)}</td>
+                    <td>{formatCurrencyInr(rep.openPipelineValue)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -330,7 +341,7 @@ export default function DashboardCharts({
                     <td>{item.enquiriesCount}</td>
                     <td>{item.convertedLeadsCount}</td>
                     <td>{item.conversionRate}%</td>
-                    <td>{formatCurrencyUsd(item.openRevenuePipeline)}</td>
+                    <td>{formatCurrencyInr(item.openRevenuePipeline)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -6,7 +6,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { fetchDashboardAnalytics } from '../../services/analyticsService';
 import {
   extractApiErrorMessage,
-  formatCurrencyUsd,
+  formatCurrencyInr,
   normalizeDashboardAnalytics,
 } from '../../utils/crmHelpers';
 
@@ -51,7 +51,7 @@ export default function DashboardPage() {
     ['Active campaigns', summary.activeCampaigns],
     ['Converted leads', summary.convertedLeads],
     ['Conversion rate', `${summary.conversionRate}%`],
-    ['Revenue pipeline', formatCurrencyUsd(summary.revenuePipeline)],
+    ['Revenue pipeline', formatCurrencyInr(summary.revenuePipeline)],
   ];
 
   return (
