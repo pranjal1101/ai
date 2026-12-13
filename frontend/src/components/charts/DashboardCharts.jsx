@@ -5,6 +5,10 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -19,6 +23,8 @@ export default function DashboardCharts({
   canLinkCompanies = false,
   canLinkCampaigns = false,
 }) {
+  const INDUSTRY_COLORS = ['#1e40af', '#059669', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#0f766e', '#ea580c', '#4f46e5', '#0d9488'];
+
   const {
     leadsByStatus = [],
     companiesByIndustry = [],
@@ -70,29 +76,46 @@ export default function DashboardCharts({
             No companies available in your scope yet.
           </p>
         ) : (
-          <div
-            className="mp-chart-container"
-            style={{ height: Math.max(280, companiesByIndustry.length * 34) }}
-          >
+          <div className="mp-chart-container" style={{ height: 360 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={[...companiesByIndustry].sort((a, b) => b.count - a.count || a.industry.localeCompare(b.industry))}
-                layout="vertical"
-                margin={{ top: 4, right: 28, bottom: 4, left: 8 }}
-              >
-                <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis
-                  type="category"
-                  dataKey="industry"
-                  width={132}
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={false}
-                  tickLine={false}
+              <PieChart margin={{ top: 12, right: 24, bottom: 64, left: 24 }}>
+                <Pie
+                  data={companiesByIndustry}
+                  dataKey="count"
+                  nameKey="industry"
+                  cx="50%"
+                  cy="43%"
+                  outerRadius={100}
+                  minAngle={2}
+                  labelLine={{ stroke: '#64748b', strokeWidth: 1, length: 20, length2: 16 }}
+                  label={({ x, y, value }) => (
+                    <text
+                      x={x}
+                      y={y}
+                      fill="#475569"
+                      textAnchor={x > 180 ? 'start' : 'end'}
+                      dominantBaseline="central"
+                      fontSize={12}
+                      fontWeight={600}
+                    >
+                      {value}
+                    </text>
+                  )}
+                >
+                  {companiesByIndustry.map((entry, idx) => (
+                    <Cell
+                      key={entry.industry}
+                      fill={INDUSTRY_COLORS[idx % INDUSTRY_COLORS.length]}
+                    />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(value) => [value, 'Companies']} />
+                <Legend
+                  verticalAlign="bottom"
+                  align="center"
+                  wrapperStyle={{ fontSize: 12, paddingTop: 12 }}
                 />
-                <Tooltip cursor={{ fill: '#f1f5f9' }} formatter={(value) => [value, 'Companies']} />
-                <Bar dataKey="count" name="Companies" fill="#2563eb" radius={[0, 5, 5, 0]} barSize={18} />
-              </BarChart>
+              </PieChart>
             </ResponsiveContainer>
           </div>
         )}
