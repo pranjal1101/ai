@@ -126,7 +126,6 @@ export function NotificationProvider({ children }) {
         return;
       }
       setSocketStatus('connected');
-      syncFromServer();
     });
 
     socket.on('disconnect', () => {
