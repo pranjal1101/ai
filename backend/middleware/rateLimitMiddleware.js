@@ -4,10 +4,10 @@ function getClientKey(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
-export function createRateLimiter({ windowMs, max, message }) {
+export function createRateLimiter({ windowMs, max, message, keyGenerator = getClientKey }) {
   return function rateLimit(req, res, next) {
     const now = Date.now();
-    const key = `${req.baseUrl}${req.path}:${getClientKey(req)}`;
+    const key = `${req.baseUrl}${req.path}:${keyGenerator(req)}`;
     let entry = windows.get(key);
     if (!entry || entry.resetAt <= now) {
       entry = { count: 0, resetAt: now + windowMs };
@@ -30,15 +30,19 @@ export function createRateLimiter({ windowMs, max, message }) {
   };
 }
 
+const accountKey = (req) => `${getClientKey(req)}:${String(req.body?.email || '').trim().toLowerCase()}`;
+
 export const loginRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 10,
+  keyGenerator: accountKey,
   message: 'Too many sign-in attempts. Please try again in 15 minutes.',
 });
 
 export const registrationRateLimit = createRateLimiter({
   windowMs: 60 * 60 * 1000,
-  max: 30,
+  max: 20,
+  keyGenerator: accountKey,
   message: 'Too many registration attempts. Please try again later.',
 });
 
