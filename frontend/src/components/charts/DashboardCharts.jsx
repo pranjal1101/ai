@@ -5,26 +5,13 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Legend,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatCurrencyUsd, getIntentTone } from '../../utils/crmHelpers';
+import { formatCurrencyInr, getIntentTone } from '../../utils/crmHelpers';
 import StatusBadge from '../common/StatusBadge';
-
-const INDUSTRY_COLORS = [
-  '#1e40af',
-  '#059669',
-  '#d97706',
-  '#7c3aed',
-  '#0891b2',
-  '#dc2626',
-];
 
 export default function DashboardCharts({
   charts,
@@ -83,28 +70,29 @@ export default function DashboardCharts({
             No companies available in your scope yet.
           </p>
         ) : (
-          <div className="mp-chart-container">
+          <div
+            className="mp-chart-container"
+            style={{ height: Math.max(280, companiesByIndustry.length * 34) }}
+          >
             <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={companiesByIndustry}
-                  dataKey="count"
-                  nameKey="industry"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={82}
-                  label
-                >
-                  {companiesByIndustry.map((entry, idx) => (
-                    <Cell
-                      key={entry.industry}
-                      fill={INDUSTRY_COLORS[idx % INDUSTRY_COLORS.length]}
-                    />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend />
-              </PieChart>
+              <BarChart
+                data={[...companiesByIndustry].sort((a, b) => b.count - a.count || a.industry.localeCompare(b.industry))}
+                layout="vertical"
+                margin={{ top: 4, right: 28, bottom: 4, left: 8 }}
+              >
+                <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis
+                  type="category"
+                  dataKey="industry"
+                  width={132}
+                  tick={{ fontSize: 11, fill: '#475569' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip cursor={{ fill: '#f1f5f9' }} formatter={(value) => [value, 'Companies']} />
+                <Bar dataKey="count" name="Companies" fill="#2563eb" radius={[0, 5, 5, 0]} barSize={18} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
         )}
@@ -276,7 +264,7 @@ export default function DashboardCharts({
                     <td>{rep.totalAssignedLeads}</td>
                     <td>{rep.convertedLeads}</td>
                     <td>{rep.conversionRate}%</td>
-                    <td>{formatCurrencyUsd(rep.openPipelineValue)}</td>
+                    <td>{formatCurrencyInr(rep.openPipelineValue)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -330,7 +318,7 @@ export default function DashboardCharts({
                     <td>{item.enquiriesCount}</td>
                     <td>{item.convertedLeadsCount}</td>
                     <td>{item.conversionRate}%</td>
-                    <td>{formatCurrencyUsd(item.openRevenuePipeline)}</td>
+                    <td>{formatCurrencyInr(item.openRevenuePipeline)}</td>
                   </tr>
                 ))}
               </tbody>
