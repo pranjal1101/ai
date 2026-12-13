@@ -3,7 +3,7 @@
 **Repository:** pranjal1101/ai  
 **Progress document:** Single source for module-wise task status  
 **Reference:** `IMPLEMENTATION_PLAN.md`  
-**Last updated:** 11 December 2026
+**Last updated:** 13 December 2026
 
 ## Status meaning
 
@@ -12,7 +12,7 @@
 - **Pending:** The task has not been completed yet.
 - **In Progress:** Work has started but is not complete.
 
-**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1–M8 are implemented, reviewed and merged.
+**Important:** This document records progress only. `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md` remain unchanged. M1–M10 are implemented, reviewed and merged. M11 deployment preparation is in progress; production deployment requires external hosting/database account setup and secrets.
 
 ---
 
@@ -480,154 +480,69 @@ The requirements and design decisions needed to start implementation are documen
 
 ## M9 — Tasks and Notifications
 
-**Status:** Pending
+**Status:** Done
 
-**Objective:** Implement follow-up management and real-time user notifications.
+**Objective:** Implement follow-up management and user-specific real-time notifications.
 
-### 9.1 Task Management
+### Implemented
+- Task create, list, detail, update, assignment and status APIs.
+- Task filtering, pagination, due-date and overdue handling, and role-aware access.
+- Persistent user notifications with list, mark-one-read and mark-all-read endpoints.
+- Authenticated Socket.IO connections with server-controlled per-user rooms; arbitrary room subscriptions are rejected.
+- Notification triggers for high-intent companies, lead assignment, lead status changes and approaching task follow-ups.
+- Follow-up scheduler starts with the backend and stops during graceful shutdown.
+- Campaign-target notifications remain intentionally disabled because the approved Campaign model has no target threshold; no threshold was invented.
+- Frontend task and notification pages, navigation, real-time notification context, and read/unread state.
 
-**Backend**
-1. Create task. — Pending
-2. Retrieve tasks. — Pending
-3. Update task. — Pending
-4. Assign task. — Pending
-5. Update task status. — Pending
-6. Filter by assignee, due date and status. — Pending
+### M9 verification
+- Backend task/notification regression tests and frontend helper tests were added.
+- Complete M1–M9 end-to-end workflow and security tests were added in M10.
+- Reviewed and merged through [PR #14](https://github.com/pranjal1101/ai/pull/14), merge commit `9c4002d4cc90657d41c6597ef80454a4be04ff0a`.
 
-**Frontend**
-1. Task listing. — Pending
-2. Task creation form. — Pending
-3. Task assignment. — Pending
-4. Due-date display. — Pending
-5. Status management. — Pending
-
-### 9.2 Notification Management
-
-**Backend**
-1. Create notification. — Pending
-2. Persist notification. — Pending
-3. Retrieve user notifications. — Pending
-4. Mark notification as read. — Pending
-5. Implement authenticated Socket.IO connections. — Pending
-6. Emit notifications to authorized users. — Pending
-
-**Frontend**
-1. Notification list. — Pending
-2. Notification indicator. — Pending
-3. Real-time notification updates. — Pending
-4. Read/unread state. — Pending
-
-### Notification triggers
-
-1. High-intent company identified. — Trigger defined in M0; implementation Pending.
-2. Lead assigned. — Trigger defined in M0; implementation Pending.
-3. Follow-up approaching its due date. — Trigger defined in M0; implementation Pending.
-4. Lead status changed. — Trigger defined in M0; implementation Pending.
-5. Campaign target reached. — Trigger defined in M0; implementation Pending.
-
-### Testing
-
-1. Task assignment. — Pending
-2. Task status updates. — Pending
-3. Notification persistence. — Pending
-4. Socket authentication. — Pending
-5. User-specific notification delivery. — Pending6. Notification retrieval after reconnecting. — Pending
-
-**Completion evidence required:** Users can manage tasks and receive only notifications they are authorized to access.
-
----
+**M9 result:** Task management and persistent, authenticated user notifications are implemented and merged. Production runtime verification remains part of M11.
 
 ## M10 — Testing and Quality Assurance
 
-**Status:** Pending
+**Status:** Done (automated test coverage implemented; final CI run pending)
 
-**Objective:** Verify the reliability, security and correctness of the complete application.
+**Objective:** Verify reliability, security and the complete application workflow.
 
-### Backend testing
+### Implemented QA coverage
+- Backend unit and integration tests across database foundation, authentication, authorization, CRM, activity tracking, intent scoring, campaigns, analytics, tasks and notifications.
+- Dedicated end-to-end test exercises the complete M1–M9 workflow using MongoDB, HTTP APIs and authenticated Socket.IO polling.
+- Security regression coverage includes unauthenticated protected routes, privilege-escalation attempts, invalid JWT handling, malformed JSON, CSRF origin rejection and safe error serialization.
+- Test database helpers require a dedicated test database name and clear only explicitly supplied model collections; they do not drop the entire database.
+- Frontend helper tests cover auth/role navigation, CRM utilities, task validation/filtering, notification deduplication and socket URL handling.
 
-1. Unit testing for services. — Pending
-2. API integration testing. — Pending
-3. Model validation testing. — Pending
-4. Authentication testing. — Pending
-5. Authorization testing. — Pending
-6. Error-handling testing. — Pending
-7. Intent scoring testing. — Pending
-8. Analytics calculation testing. — Pending
+### Verification status
+- Historical module test counts are recorded in their respective sections above and were reported by the implementation environment.
+- The complete test suite has not been independently rerun in this environment.
+- A GitHub Actions workflow has been added on the M11 branch to run backend tests against MongoDB and frontend/demo ERP tests, lint and production builds on pull requests to main.
+- M10 is considered implemented and merged through [PR #14](https://github.com/pranjal1101/ai/pull/14); the new CI run must pass before release sign-off.
 
-### Frontend testing
-
-1. Component testing. — Pending
-2. Form validation. — Pending
-3. Routing and protected pages. — Pending
-4. API integration. — Pending
-5. Loading and error states. — Pending
-6. Responsive layout. — Pending
-7. Role-based navigation. — Pending
-
-### End-to-end testing
-
-1. Admin creates users. — Pending
-2. User logs in. — Pending
-3. Admin or authorized user creates a company. — Pending
-4. Contacts and leads are associated with the company. — Pending
-5. Visitor activity is submitted from the demonstration ERP website. — Pending
-6. Activity is stored. — Pending
-7. Intent score is calculated. — Pending
-8. High-intent company is identified. — Pending
-9. Authorized user receives a notification. — Pending
-10. Marketing manager creates a campaign. — Pending
-11. Matching companies are associated with the campaign. — Pending
-12. Dashboard reflects the latest data. — Pending
-13. Sales representative manages assigned leads and tasks. — Pending
-
-### Security testing
-
-1. Unauthorized API requests. — Pending
-2. Invalid JWT. — Pending
-3. Role escalation attempts. — Pending
-4. Record ownership violations. — Pending
-5. Invalid input. — Pending
-6. Sensitive data exposure. — Pending
-7. Environment secret exposure. — Pending
-
-**Completion evidence required:** Critical workflows pass, authorization is enforced and no unresolved critical defects remain.
-
----
+**M10 result:** Automated QA coverage and end-to-end/security regression tests are implemented and merged. Final green CI evidence is pending.
 
 ## M11 — Deployment and Documentation
 
-**Status:** Pending
+**Status:** In Progress (deployment configuration and guide prepared; live deployment pending)
 
-**Objective:** Prepare the application for a stable deployment.
+### Added on the deployment branch
+- GitHub Actions CI workflow for backend tests, frontend tests/lint/build and demo ERP tests/lint/build.
+- Render Blueprint for the Express API with health check and generated secrets.
+- Vercel SPA rewrites for the main frontend and demo ERP.
+- `DEPLOYMENT.md` with MongoDB Atlas, Render and Vercel setup, environment variables, cookies/CORS/Socket.IO checks and production smoke tests.
 
-### Deployment tasks
+### Still required for live production
+1. Create/configure the MongoDB Atlas production database and credentials.
+2. Create the Render service from `render.yaml`.
+3. Deploy the main frontend and demo ERP as separate Vercel projects.
+4. Set exact frontend/demo origins and production API URL in provider dashboards.
+5. Configure production cookies and verify browser support for the chosen domain arrangement.
+6. Bootstrap the first Admin securely and rotate/remove the bootstrap token.
+7. Run production smoke tests for authentication, CRM, tracking, intent, campaigns, analytics, tasks and notifications.
+8. Confirm CI is green and add screenshots/API documentation if needed.
 
-1. Configure production environment variables. — Pending
-2. Deploy React frontend. — Pending
-3. Deploy Express backend. — Pending
-4. Configure MongoDB Atlas. — Pending
-5. Configure production CORS. — Pending
-6. Configure frontend API base URL. — Pending
-7. Configure Socket.IO connectivity. — Pending
-8. Verify database connectivity. — Pending
-9. Verify authentication in production. — Pending
-10. Test all major workflows. — Pending
-11. Configure appropriate logging and error monitoring. — Pending
-
-### Documentation tasks
-
-1. Complete README. — Pending
-2. Add installation instructions. — Pending
-3. Document environment variables. — Pending
-4. Document API endpoints. — Pending
-5. Document database collections. — Pending
-6. Add architecture reference. — Done (the existing `ARCHITECTURE.md` is present; it was not modified).
-7. Add implementation plan. — Done (the existing `IMPLEMENTATION_PLAN.md` is present; it was not modified).
-8. Add screenshots where useful. — Pending
-
-**Completion evidence required:** The deployed application supports the core workflow and another developer can run it using the documentation.
-
----
+**M11 result:** Repository deployment configuration and instructions are prepared. The application is not yet live; provider account access, production secrets and smoke-test evidence are required.
 
 ## M12 — Optional AI Integration
 
@@ -666,11 +581,11 @@ The requirements and design decisions needed to start implementation are documen
 - M5: Complete (website activity tracking and demo ERP integration).
 - M7: Complete (Campaign Management).
 - M8: Complete (Analytics Dashboard).
-- M9–M11: Pending.
+- M9: Complete (implemented, reviewed and merged through PR #14).\n- M10: Complete (QA coverage implemented and merged; final CI run pending).\n- M11: In progress (deployment configuration and guide prepared; live provider setup and smoke tests pending).
 - M12: Pending and optional.
-- Application source code: M1–M8 implemented, reviewed and merged; M9 onward pending.
+- Application source code: M1–M10 implemented, reviewed and merged; M11 deployment preparation is on a separate branch.
 - Automated tests: M2 backend (29/29), M3 backend (41/41) and frontend (3/3), M4 backend (45/45) and frontend (6/6), M5 backend (50/50), frontend (7/7) and demo ERP (2/2), M6 backend (59/59), frontend (8/8) and demo ERP (2/2), M7–M8 combined backend (63/63), frontend (9/9) and demo ERP (2/2) reported passing.
 - `ARCHITECTURE.md`: Not changed.
 - `IMPLEMENTATION_PLAN.md`: Not changed.
 
-**Next module batch:** M9 — Tasks and Notifications.
+**Next step:** Review and merge the M11 deployment-preparation PR, then connect hosting/database accounts and complete production smoke tests. M12 remains optional.
