@@ -11,6 +11,7 @@ import { authenticate } from '../middleware/authMiddleware.js';
 import { authorizeRoles } from '../middleware/roleMiddleware.js';
 import { validateRequest } from '../middleware/validateMiddleware.js';
 import { USER_ROLES } from '../models/User.js';
+import { bootstrapRateLimit, loginRateLimit, registrationRateLimit } from '../middleware/rateLimitMiddleware.js';
 
 const router = Router();
 
@@ -38,8 +39,8 @@ const adminCreateUserValidation = validateRequest({
   },
 });
 
-router.post('/register', registerValidation, register);
-router.post('/bootstrap-admin', registerValidation, bootstrapAdmin);
+router.post('/register', registrationRateLimit, registerValidation, register);
+router.post('/bootstrap-admin', bootstrapRateLimit, registerValidation, bootstrapAdmin);
 router.post(
   '/users',
   authenticate,
@@ -47,7 +48,7 @@ router.post(
   adminCreateUserValidation,
   createUser
 );
-router.post('/login', loginValidation, login);
+router.post('/login', loginRateLimit, loginValidation, login);
 router.post('/logout', logout);
 router.get('/me', authenticate, getMe);
 
