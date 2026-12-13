@@ -10,13 +10,11 @@ describe('Frontend role navigation and auth validation helpers', () => {
   it('computes role-based navigation links for each MarketPulse role', () => {
     assert.deepEqual(
       getNavItemsForRole(null).map((i) => i.to),
-      ['/']
+      []
     );
     assert.deepEqual(
       getNavItemsForRole('Sales Representative').map((i) => i.to),
       [
-        '/',
-        '/account',
         '/dashboard',
         '/companies',
         '/contacts',
@@ -28,17 +26,15 @@ describe('Frontend role navigation and auth validation helpers', () => {
     );
     assert.deepEqual(
       getNavItemsForRole('Sales Manager').map((i) => i.to),
-      ['/', '/account', '/dashboard', '/tasks', '/sales', '/notifications']
+      ['/dashboard', '/tasks', '/sales', '/notifications']
     );
     assert.deepEqual(
       getNavItemsForRole('Marketing Manager').map((i) => i.to),
-      ['/', '/account', '/dashboard', '/campaigns', '/notifications']
+      ['/dashboard', '/campaigns', '/notifications']
     );
     assert.deepEqual(
       getNavItemsForRole('Admin').map((i) => i.to),
       [
-        '/',
-        '/account',
         '/dashboard',
         '/companies',
         '/contacts',
