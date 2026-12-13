@@ -330,6 +330,8 @@ export function formatCurrencyInr(amount) {
   return `₹${numeric.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }
 
+export const formatCurrencyUsd = formatCurrencyInr;
+
 export function normalizeDashboardAnalytics(data = {}) {
   const summary = data.summary || {};
   const charts = data.charts || {};
