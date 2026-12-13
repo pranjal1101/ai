@@ -7,6 +7,11 @@ import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
 
+// Render runs behind one trusted proxy; this makes req.ip suitable for rate limiting.
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 /**
  * Parse comma-separated allowed frontend origins from FRONTEND_URL.
  */
