@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import HomePage from '../pages/HomePage';
 import LoginPage from '../pages/auth/LoginPage';
+import SetupAdminPage from '../pages/auth/SetupAdminPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import RoleAccessPage from '../pages/auth/RoleAccessPage';
 import UnauthorizedPage from '../pages/auth/UnauthorizedPage';
@@ -27,6 +28,7 @@ export default function AppRoutes() {
       <Route path="/status" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/setup-admin" element={<SetupAdminPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
       <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
       <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
