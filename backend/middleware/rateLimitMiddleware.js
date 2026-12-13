@@ -32,13 +32,13 @@ export function createRateLimiter({ windowMs, max, message }) {
 
 export const loginRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 30,
   message: 'Too many sign-in attempts. Please try again in 15 minutes.',
 });
 
 export const registrationRateLimit = createRateLimiter({
   windowMs: 60 * 60 * 1000,
-  max: 5,
+  max: 30,
   message: 'Too many registration attempts. Please try again later.',
 });
 
